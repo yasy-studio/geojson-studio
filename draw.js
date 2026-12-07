@@ -30,6 +30,7 @@ async function start() {
   map = new maplibregl.Map({ container: 'dmap', style, center: [8.54, 47.37], zoom: 11, attributionControl: { compact: true }, dragRotate: false });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.doubleClickZoom.disable();
+  GS.coords && GS.coords(map);
   map.on('load', () => {
     if (!base && GS.world) {
       map.addSource('w', { type: 'geojson', data: GS.world });
@@ -253,7 +254,7 @@ let islandOn = false;
 function nullIsland(f) {
   if (islandOn || !f.geometry || f.geometry.type !== 'Point') return;
   const [x, y] = f.geometry.coordinates, a = map.project([0, 0]), b = map.project([x, y]);
-  if (Math.hypot(a.x - b.x, a.y - b.y) > 14 && Math.hypot(x, y) > 0.01) return;
+  if (Math.hypot(a.x - b.x, a.y - b.y) > 30 && Math.hypot(x, y) > 0.1) return;   // grosszügig: 30 px oder 0.1°
   islandOn = true;
   const el = document.createElement('div'); el.className = 'nullisland';
   el.innerHTML = '<div class="ni"><svg width="70" height="54" viewBox="0 0 70 54" aria-hidden="true"><ellipse cx="35" cy="47" rx="33" ry="6" fill="#d0e2ec"/><ellipse cx="35" cy="44" rx="20" ry="6" fill="#e3b13e"/><path d="M36 44c0-10 -2-20 2-30" stroke="#704600" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M38 14c-6-6-14-5-18 0c6-2 11-1 18 0zM38 14c4-7 12-8 17-4c-6 0-11 1-17 4zM38 14c-2-6-7-10-13-10c5 2 9 5 13 10zM38 14c6-2 13 1 15 7c-5-4-10-6-15-7zM38 14c-5 0-11 4-12 10c3-5 7-8 12-10z" fill="#478c5b"/><circle cx="40" cy="17" r="1.8" fill="#704600"/></svg><br><span>Willkommen auf Null Island 🏝</span></div>';

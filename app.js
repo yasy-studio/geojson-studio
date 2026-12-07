@@ -493,3 +493,13 @@ $('cp').addEventListener('click', copy);
     setTimeout(() => logo.classList.remove('egg'), 1500);
   });
 })();
+
+// ---------- Koordinatenanzeige unter dem Mauszeiger (alle Karten) ----------
+GS.coords = m => {
+  const el = document.createElement('div'); el.className = 'coord'; el.hidden = true;
+  m.getContainer().appendChild(el);
+  const f = v => v.toFixed(5);
+  m.on('mousemove', e => { const { lng, lat } = e.lngLat.wrap(); el.textContent = 'Lat ' + f(lat) + '  ·  Lon ' + f(lng); el.hidden = false; });
+  m.getCanvas().addEventListener('mouseleave', () => { el.hidden = true; });
+};
+GS.onMap(GS.coords);
