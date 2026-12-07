@@ -40,6 +40,18 @@ button,input,select{font:inherit;color:inherit}
 @keyframes gjpop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
 .coord{position:absolute;right:10px;bottom:10px;z-index:3;padding:4px 9px;border-radius:6px;background:rgba(23,24,26,.85);color:#e8e8e6;font:12px/1.3 Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;white-space:pre}
 #dmap .coord{bottom:28px}
+
+.helpbtn{margin-left:10px;padding:6px 11px;border-radius:99px;border:1px solid var(--line2);background:var(--field);color:var(--ink);cursor:pointer;font:600 12px Arial,Helvetica,sans-serif;white-space:nowrap}
+.helpbtn:hover{border-color:var(--acc)}
+.help{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px}
+.help[hidden]{display:none}
+.helpbox{position:relative;max-width:520px;width:100%;max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.helpbox h2{font-size:17px;color:var(--ink);margin:0 0 12px}
+.helpbox h3{font-size:13px;margin:16px 0 6px;color:var(--ink)}
+.helpbox dt{font-weight:700;color:var(--ink);margin-top:8px}
+.helpbox dd{margin:2px 0 0;color:var(--mute)}
+.helpbox ol{margin:0;padding-left:18px;color:var(--mute)}.helpbox li{margin:3px 0}.helpbox b{color:var(--ink)}
+.helpx{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:6px;background:none;color:var(--mute);font-size:20px;cursor:pointer}.helpx:hover{background:var(--line);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -83,7 +95,28 @@ button,input,select{font:inherit;color:inherit}
   <div class="src" data-mode="laender">Daten: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> 1:10 Mio., gemeinfrei</div>
   <div class="src" data-mode="osm" hidden>Daten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende, ODbL · Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></div>
   <div class="src" data-mode="draw route" hidden>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · Routen: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a>, <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>
+  <button type="button" id="helpBtn" class="helpbtn" aria-haspopup="dialog" title="Anleitung">? Anleitung</button>
 </header>
+<div id="help" class="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpT">
+ <div class="helpbox">
+  <button type="button" id="helpX" class="helpx" aria-label="Schliessen">×</button>
+  <h2 id="helpT">Kurzanleitung</h2>
+  <dl>
+   <dt>Länder &amp; Regionen</dt><dd>Land suchen, eine Region wählen oder Länder auf der Karte anklicken. Farbe wählen, kopieren oder herunterladen.</dd>
+   <dt>Gebiete &amp; mehr</dt><dd>Gebiet suchen (Kanton, Gemeinde, Stadt, See …), Ebenen ankreuzen (Seen, Flüsse, Strassen, Orte …) und «Daten laden». Jede Ebene einzeln kopieren (⧉) oder alle zusammen.</dd>
+   <dt>Routen</dt><dd>Start und Ziel suchen oder auf die Karte klicken, Verkehrsmittel wählen, «Route übernehmen». Rechts färben und kopieren.</dd>
+   <dt>Zeichnen</dt><dd>Punkt, Linie oder Fläche wählen und auf die Karte klicken. Objekt anklicken, um Beschriftung und Farbe zu ändern.</dd>
+  </dl>
+  <h3>In Q einfügen</h3>
+  <ol>
+   <li>In der App auf <b>Kopieren</b> klicken.</li>
+   <li>In Q die Locator Map im Expertenmodus öffnen und das GeoJSON einfügen.</li>
+   <li>Format immer <b>GeoJSON</b>, nicht TopoJSON. Q kann kein TopoJSON.</li>
+   <li>Grosse Gebiete: <b>Vereinfachung (Simplify)</b> erhöhen, dann wird die Datei kleiner und Q schneller.</li>
+  </ol>
+  <p class="hint">Farben, Beschriftung (label) und Linienstärke werden mitkopiert und von Q übernommen.</p>
+ </div>
+</div>
 
 <style>
 .wrap{display:grid;grid-template-columns:280px minmax(0,1fr) 300px;height:calc(100% - 56px)}
@@ -490,9 +523,9 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:10px 0 4px}
 <script src="lib/topojson-simplify.min.js"></script>
 <script src="lib/osmtogeojson.js"></script>
 <script src="lib/jsts.min.js"></script>
-<script src="app.js?v=202612071943"></script>
-<script src="osm.js?v=202612071943"></script>
+<script src="app.js?v=202612071949"></script>
+<script src="osm.js?v=202612071949"></script>
 <script src="lib/mapbox-gl-draw.js"></script>
-<script src="draw.js?v=202612071943"></script>
+<script src="draw.js?v=202612071949"></script>
 </body>
 </html>

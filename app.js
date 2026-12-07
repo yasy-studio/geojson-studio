@@ -502,3 +502,13 @@ GS.coords = m => {
   m.getCanvas().addEventListener('mouseleave', () => { el.hidden = true; });
 };
 GS.onMap(GS.coords);
+
+// ---------- Kurzanleitung ----------
+(() => {
+  const $ = id => document.getElementById(id);
+  const d = $('help'), open = () => { d.hidden = false; $('helpX').focus(); }, close = () => { d.hidden = true; $('helpBtn').focus(); };
+  $('helpBtn').addEventListener('click', open);
+  $('helpX').addEventListener('click', close);
+  d.addEventListener('click', e => { if (e.target === d) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !d.hidden) close(); });
+})();
