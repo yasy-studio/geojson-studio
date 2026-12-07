@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const GS = window.GS;
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const TMIN = 1, TMAX = 5000;
 const TICKS = [['Original', 0], ['5 m', 5], ['20 m', 20], ['50 m', 50], ['100 m', 100], ['500 m', 500]];
 const NOT_WATER = '["water"!~"^(river|stream|canal|ditch|drain|moat|wastewater|lock|riverbank|oxbow|fish_pass)$"]';
@@ -126,19 +126,29 @@ function query(id) {
   }[id];
   return '[out:json][timeout:180];' + areaDef() + body;
 }
-async function overpass(q) {
-  let last;
-  for (const url of OVERPASS) {
-    try {
-      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      if (r.status === 429 || r.status >= 500) { last = new Error('Server ausgelastet (' + r.status + ')'); continue; }
-      if (!r.ok) throw new Error('Abfrage abgelehnt (' + r.status + ')');
-      const d = await r.json();
-      if (d.remark && /error|timed out|out of memory/i.test(d.remark)) throw new Error(/timed out|memory/i.test(d.remark) ? 'Zu viele Daten für dieses Gebiet – kleineres Gebiet oder weniger Detail wählen' : d.remark);
-      return d;
-    } catch (e) { last = e; if (e instanceof TypeError) continue; throw e; }
+// Overpass-Server antworten bei Überlast oft mit einer HTML/XML-Fehlerseite statt JSON.
+// Darum: Text lesen, Fehler erkennen, anderen Server probieren, nach kurzer Pause ein zweites Mal.
+async function overpass(q, onRetry) {
+  let last = null;
+  for (let round = 0; round < 2; round++) {
+    if (round) { onRetry && onRetry(); await new Promise(r => setTimeout(r, 5000)); }
+    for (const url of OVERPASS) {
+      let r, t;
+      try {
+        r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+        t = await r.text();
+      } catch (e) { last = last || 'offline'; continue; }
+      let d = null; try { d = JSON.parse(t); } catch (e) {}
+      const msg = (d && d.remark) || (!d ? t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') : '');
+      if (d && !(d.remark && /error|timed out|out of memory/i.test(d.remark))) return d;
+      if (/timed out|timeout|out of memory|too large/i.test(msg) && !/gateway/i.test(msg)) { last = 'gross'; continue; }
+      if (r.status === 400) throw new Error('Die Abfrage wurde abgelehnt. Bitte ein anderes Gebiet oder weniger Ebenen versuchen.');
+      last = last === 'gross' ? 'gross' : 'busy';
+    }
   }
-  throw last instanceof TypeError ? new Error(offlineMsg()) : last;
+  throw new Error(last === 'gross' ? 'Zu viele Daten für dieses Gebiet. Bitte ein kleineres Gebiet wählen oder weniger Detail (z. B. «Autobahnen» statt «+ Hauptstrassen»).'
+    : last === 'offline' ? offlineMsg()
+    : 'Die OpenStreetMap-Server sind gerade überlastet. Bitte in ein paar Minuten nochmals «Daten laden» klicken.');
 }
 function offlineMsg() { return GS.preview ? 'In der Claude-Vorschau sind Abfragen an OpenStreetMap gesperrt. Auf yasy.org oder lokal geöffnet funktioniert es.' : 'Keine Verbindung zu OpenStreetMap. Internet prüfen und nochmals versuchen.'; }
 
@@ -360,13 +370,16 @@ async function loadAll() {
     try {
       let full;
       if (id === 'grenze') full = [{ type: 'Feature', properties: { name: o.area.short, display_name: o.area.display, osm_type: o.area.osm_type, osm_id: o.area.osm_id }, geometry: o.area.geom }];
-      else full = build(id, await overpass(query(id)));
+      else full = build(id, await overpass(query(id), () => { $('oNote').textContent = L.label + ': Server ausgelastet, neuer Versuch in 5 Sekunden …'; }));
       o.layers[id] = { kind: L.kind, full };
       if (full.length) prepare(o.layers[id]);
     } catch (e) {
       o.layers[id] = { kind: L.kind, err: e.message || String(e), full: [] };
       $('oNote').textContent = L.label + ': ' + o.layers[id].err;
+      setStatus(id); update();
+      continue;
     }
+    if (/neuer Versuch/.test($('oNote').textContent)) $('oNote').textContent = '';
     setStatus(id); update();
   }
   o.busy = false; $('oLoad').disabled = false;
