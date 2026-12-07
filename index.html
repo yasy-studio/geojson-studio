@@ -345,6 +345,8 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:10px 0 4px}
  .tab td.empty{text-align:left;color:var(--mute)}
  .ico{width:30px;height:30px;border-radius:6px;border:1px solid var(--line2);background:var(--field);cursor:pointer}
  .ico:hover{border-color:var(--acc)}
+ .ico.ok{border-color:#4fbbae;color:#4fbbae}
+ .tab .ico{width:26px;height:26px;padding:0;margin-left:2px}.tab td:last-child{padding-right:0}.tab th,.tab td{padding-left:3px;padding-right:3px}
  </style>
  <div class="pane" data-mode="osm" hidden>
   <section>
@@ -367,8 +369,8 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:10px 0 4px}
     <label style="display:block;margin-top:10px;color:var(--mute)">Dateiname beginnt mit
       <input id="oFn" class="field" type="text" spellcheck="false" style="margin-top:4px">
     </label>
-    <button id="oAll" class="btn" type="button" style="width:100%;margin-top:10px" disabled>Alle Ebenen in einer Datei</button>
-    <p class="pov">Einzelne Ebenen mit ↓ in der Tabelle. Dateien heissen z. B. zürich_seen_20m.geojson.</p>
+    <div style="display:flex;gap:6px;margin-top:10px"><button id="oAll" class="btn" type="button" style="flex:1" disabled>Alle Ebenen in einer Datei</button><button id="oAllCp" class="btn" type="button" disabled>Kopieren</button></div>
+    <p class="pov">Einzelne Ebenen mit ↓ herunterladen oder mit ⧉ kopieren und direkt in Q einfügen. Dateien heissen z. B. zürich_seen_20m.geojson.</p>
     <p id="oMsg" class="note"></p>
   </section>
  </div>

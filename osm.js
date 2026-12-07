@@ -310,10 +310,10 @@ function update() {
       s.out = result(s, L.id);
       s.text = textOf(s.out, tagOf(L.id));
       const lab = L.id === 'sub' ? (((ADM[o.area.cc] || {})[+$('oLvl').value]) || 'Untergebiete') : L.label.replace(/ \(.*/, '');
-      rows.push(`<tr><td>${esc(lab)}</td><td>${GS.fmtN(s.out.features.length)}</td><td>${GS.fmtN(s.out._pts)}</td><td>${GS.fmtB(new Blob([s.text]).size)}</td><td><button type="button" class="ico" data-dl="${L.id}" aria-label="${esc(L.label)} herunterladen" title="Herunterladen">↓</button></td></tr>`);
+      rows.push(`<tr><td>${esc(lab)}</td><td>${GS.fmtN(s.out.features.length)}</td><td>${GS.fmtN(s.out._pts)}</td><td>${GS.fmtB(new Blob([s.text]).size)}</td><td><button type="button" class="ico" data-dl="${L.id}" aria-label="${esc(L.label)} herunterladen" title="Herunterladen">↓</button> <button type="button" class="ico" data-cp="${L.id}" aria-label="${esc(L.label)} kopieren" title="Kopieren (für Q)">⧉</button></td></tr>`);
     }
     $('oTab').innerHTML = rows.length ? '<tr><th>Ebene</th><th>Objekte</th><th>Punkte</th><th>Grösse</th><th></th></tr>' + rows.join('') : '<tr><td class="empty" colspan="5">Noch keine Daten geladen.</td></tr>';
-    $('oAll').disabled = !rows.length;
+    $('oAll').disabled = $('oAllCp').disabled = !rows.length;
     draw();
   }, 40);
 }
@@ -402,21 +402,34 @@ $('oTol').addEventListener('input', update);
 $('oTicks').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('oTol').value = sOf(+b.dataset.t); update(); } });
 document.querySelectorAll('[name=ofmt]').forEach(r => r.addEventListener('change', update));
 $('oFn').addEventListener('input', () => { o.fnTouched = $('oFn').value.trim() !== ''; update(); });
+async function copyText(text, btn, done) {
+  const old = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = done; btn.classList.add('ok'); $('oMsg').textContent = ''; }
+  catch (e) { $('oMsg').textContent = 'Kopieren hat nicht geklappt. Bitte herunterladen.'; }
+  setTimeout(() => { btn.textContent = old; btn.classList.remove('ok'); }, 1500);
+}
 $('oTab').addEventListener('click', async e => {
+  const c = e.target.closest('[data-cp]');
+  if (c) { const s = o.layers[c.dataset.cp]; if (s && s.out) copyText(JSON.stringify({ type: 'FeatureCollection', features: s.out.features }), c, '✓'); return; }
   const b = e.target.closest('[data-dl]'); if (!b) return;
   const s = o.layers[b.dataset.dl]; if (!s || !s.text) return;
   const err = await GS.saveText(fileBase() + '_' + tagOf(b.dataset.dl) + tolTag() + (fmt() === 'topojson' ? '.topojson' : '.geojson'), s.text);
   $('oMsg').textContent = err || '';
 });
-$('oAll').addEventListener('click', async () => {
+function allText(geo) {
   const ready = LAYERS.filter(L => o.layers[L.id] && o.layers[L.id].out);
   let text;
-  if (fmt() === 'topojson') {
+  if (!geo && fmt() === 'topojson') {
     const objs = {}; ready.forEach(L => { objs[tagOf(L.id)] = { type: 'FeatureCollection', features: o.layers[L.id].out.features }; });
     text = JSON.stringify(topojson.topology(objs, 1e6));
   } else {
     text = JSON.stringify({ type: 'FeatureCollection', features: ready.flatMap(L => o.layers[L.id].out.features.map(f => ({ type: 'Feature', properties: { ebene: tagOf(L.id), ...f.properties }, geometry: f.geometry }))) });
   }
+  return text;
+}
+$('oAllCp').addEventListener('click', () => copyText(allText(true), $('oAllCp'), 'Kopiert ✓'));
+$('oAll').addEventListener('click', async () => {
+  const text = allText();
   const err = await GS.saveText(fileBase() + '_alle' + tolTag() + (fmt() === 'topojson' ? '.topojson' : '.geojson'), text);
   $('oMsg').textContent = err || '';
 });
