@@ -437,7 +437,6 @@ function drawSw() {
   $('tgFill').classList.toggle('on', c.tgt === 'fill'); $('tgStroke').classList.toggle('on', c.tgt === 'stroke');
   $('tgFill').setAttribute('aria-pressed', c.tgt === 'fill'); $('tgStroke').setAttribute('aria-pressed', c.tgt === 'stroke');
   $('fillOnly').hidden = c.tgt !== 'fill';
-  $('colOwn').value = (c.tgt === 'fill' ? c.fill : c.stroke) || '#ffffff';
   $('colMulti').checked = c.multi;
   $('colOp').value = Math.round(c.op * 100); $('colOpTxt').textContent = Math.round(c.op * 100) + ' %';
   $('colOp').disabled = !c.fill && !c.multi;
@@ -456,7 +455,6 @@ function recolor() {
 $('colBox').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) setCol(b.dataset.c || null); });
 $('tgFill').addEventListener('click', () => { st.col.tgt = 'fill'; drawSw(); });
 $('tgStroke').addEventListener('click', () => { st.col.tgt = 'stroke'; drawSw(); });
-$('colOwn').addEventListener('input', () => setCol($('colOwn').value));
 $('colOp').addEventListener('input', () => { st.col.op = +$('colOp').value / 100; recolor(); });
 $('colMulti').addEventListener('change', () => { st.col.multi = $('colMulti').checked; if (!st.col.multi && !st.col.fill) st.col.fill = '#d7cddc'; recolor(); });
 $('colSave').addEventListener('change', recolor);

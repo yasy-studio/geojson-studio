@@ -188,7 +188,6 @@ function panel() {
   $('dSw1h').textContent = tgt === 'fill' ? 'Standard' : 'Linien';
   $('dSw1').innerHTML = none + swatches(cur, [['Q-Rot', QRED], ...(tgt === 'fill' ? GS.STD : GS.LINES)]);
   $('dSw2').innerHTML = swatches(cur, GS.SPEZ);
-  $('dOwn').value = cur || '#ffffff';
   $('dOpRow').hidden = tgt !== 'fill';
   const op = p['fill-opacity'] ?? 0.35; $('dOp').value = Math.round((op || 0.35) * 100); $('dOpTxt').textContent = Math.round((op || 0.35) * 100) + ' %'; $('dOp').disabled = fill === null;
   $('dWRow').hidden = tgt !== 'stroke';
@@ -206,7 +205,6 @@ function pick(h) {
 $('dColors').addEventListener('click', e => { const b = e.target.closest('.sw[data-c]'); if (b) pick(b.dataset.c || null); });
 $('dTgFill').addEventListener('click', () => { tgt = 'fill'; panel(); });
 $('dTgStroke').addEventListener('click', () => { tgt = 'stroke'; panel(); });
-$('dOwn').addEventListener('change', () => pick($('dOwn').value));
 $('dOp').addEventListener('input', () => setProp('fill-opacity', +$('dOp').value / 100));
 $('dW').addEventListener('input', () => setProp('stroke-width', +$('dW').value));
 $('dDash').addEventListener('change', () => setProp('stroke-dashed', $('dDash').checked ? 1 : null));
