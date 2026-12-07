@@ -7,3 +7,5 @@ Online: https://yasy-studio.github.io/geojson-studio/
 - Länderdaten: Natural Earth 1:10 Mio. (gemeinfrei), neu erzeugbar mit `build_laenderdaten.js`
 - Detail: © OpenStreetMap-Mitwirkende (ODbL), über Nominatim und Overpass
 - Zeichnen: Hintergrundkarte OpenFreeMap
+
+Hinweis: Nach Änderungen an app.js, osm.js oder draw.js die Versionsnummer `?v=` in index.html erhöhen, sonst zeigen Browser noch die alte Datei aus dem Cache.
