@@ -17,7 +17,11 @@ const def = {
   LineString: { stroke: QRED, 'stroke-width': 2 },
   Point: { type: 'point' },
 };
-let map = null, draw = null, started = false, tgt = 'fill', lastSearch = 0, lastSel = null;
+let map = null, draw = null, started = false, tgt = 'fill', lastSearch = 0, lastSel = null, kind = 'draw';
+// Zeichnen und Routen teilen sich Karte und Speicher; Routen tragen intern route=1 (wird nicht exportiert)
+const isRoute = f => f.properties && f.properties.route === 1;
+const mine = f => (kind === 'route') === isRoute(f);
+async function nomWait() { const w = 1100 - (Date.now() - lastSearch); if (w > 0) await new Promise(r => setTimeout(r, w)); lastSearch = Date.now(); }
 
 // ---------- Karte ----------
 const FALLBACK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e9e9ec' } }] };
@@ -55,6 +59,12 @@ async function start() {
     map.on('draw.delete', changed);
     map.on('draw.selectionchange', panel);
     map.on('draw.modechange', tools);
+    baseFilters(); applyKind();
+    map.addSource('rt-prev', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'rt-prev-c', type: 'line', source: 'rt-prev', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } });
+    map.addLayer({ id: 'rt-prev', type: 'line', source: 'rt-prev', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2f6fe0', 'line-width': 4 } });
+    map.on('mousedown', () => { rt.selBefore = draw.getSelectedIds().length; });
+    map.on('click', routeClick);
     changed(); tools();
   });
 }
@@ -90,12 +100,14 @@ function setProp(k, v) {
 }
 function changed() {
   if (!draw) return;
-  const all = draw.getAll();
-  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) {}
+  if (!Object.keys(orig).length) applyKind();
+  const store = draw.getAll();
+  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+  const all = { features: store.features.filter(mine) };
   const sel = new Set(draw.getSelectedIds());
-  $('dList').innerHTML = all.features.length ? all.features.map((f, i) =>
+  $(kind === 'route' ? 'rList' : 'dList').innerHTML = all.features.length ? all.features.map((f, i) =>
     `<li class="${sel.has(f.id) ? 'act' : ''}" data-id="${esc(f.id)}"><i class="k ${f.geometry.type}" style="--c:${esc(f.properties.fill || f.properties.stroke || '#9a9b9f')}"></i><span>${esc(f.properties.label || KIND[f.geometry.type] + ' ' + (i + 1))}</span><button type="button" data-del="${esc(f.id)}" aria-label="Löschen">×</button></li>`).join('')
-    : '<li class="empty">Noch nichts gezeichnet.</li>';
+    : `<li class="empty">${kind === 'route' ? 'Noch keine Route.' : 'Noch nichts gezeichnet.'}</li>`;
   const n = all.features.length, text = exportText();
   $('dN').textContent = GS.fmtN(n); $('dB').textContent = n ? GS.fmtB(new Blob([text]).size) : '0 KB';
   $('dDl').disabled = $('dCp').disabled = !n;
@@ -103,14 +115,14 @@ function changed() {
 }
 function round(c) { return typeof c[0] === 'number' ? [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6] : c.map(round); }
 function exportText() {
-  const fs = draw.getAll().features.map(f => {
+  const fs = draw.getAll().features.filter(mine).map(f => {
     const p = {}; for (const k of QPROPS) if (f.properties[k] !== undefined && f.properties[k] !== '') p[k] = f.properties[k];
     return { type: 'Feature', properties: p, geometry: { type: f.geometry.type, coordinates: round(f.geometry.coordinates) } };
   });
   return JSON.stringify({ type: 'FeatureCollection', features: fs });
 }
 function fit() {
-  const all = draw.getAll().features; if (!all.length) return;
+  const all = draw.getAll().features.filter(mine); if (!all.length) return;
   let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
   const walk = c => { if (typeof c[0] === 'number') { x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]); y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); } else c.forEach(walk); };
   all.forEach(f => walk(f.geometry.coordinates));
@@ -145,7 +157,7 @@ $('dList').addEventListener('click', e => {
 $('dClear').addEventListener('click', () => {
   if (!draw || !draw.getAll().features.length) return;
   if ($('dClear').dataset.sure !== '1') { $('dClear').dataset.sure = '1'; $('dClear').textContent = 'Wirklich alles löschen?'; setTimeout(() => { $('dClear').dataset.sure = ''; $('dClear').textContent = 'Alles löschen'; }, 3000); return; }
-  draw.deleteAll(); $('dClear').dataset.sure = ''; $('dClear').textContent = 'Alles löschen'; changed();
+  draw.delete(draw.getAll().features.filter(mine).map(f => f.id)); $('dClear').dataset.sure = ''; $('dClear').textContent = 'Alles löschen'; changed();
 });
 $('dImp').addEventListener('click', () => {
   $('dImpMsg').textContent = '';
@@ -169,7 +181,7 @@ function panel() {
   $('dEmpty').hidden = !!f; $('dEdit').hidden = !f;
   if (!f) return;
   const t = f.geometry.type, p = f.properties;
-  $('dKind').textContent = KIND[t] + (sel.length > 1 ? ` (${sel.length} gewählt)` : '');
+  $('dKind').textContent = (isRoute(f) ? 'Route' : KIND[t]) + (sel.length > 1 ? ` (${sel.length} gewählt)` : '');
   if (document.activeElement !== $('dLabel')) $('dLabel').value = p.label || '';
   $('dPoint').hidden = t !== 'Point'; $('dColors').hidden = t === 'Point';
   if (t === 'Point') {
@@ -243,8 +255,14 @@ $('dRes').addEventListener('click', e => {
   map.fitBounds([[w, s], [ea, n]], { padding: 40, maxZoom: 17, duration: 600 }); $('dRes').innerHTML = '';
 });
 
-GS.onMode(m => { if (m === 'draw') { start(); if (map) setTimeout(() => map.resize(), 0); } });
-if (GS.mode === 'draw') start();
+GS.onMode(m => {
+  if (m !== 'draw' && m !== 'route') return;
+  const fn = $('dFn'); if (!fn.value || fn.value === (kind === 'route' ? 'route' : 'zeichnung')) fn.value = m === 'route' ? 'route' : 'zeichnung';
+  kind = m; start(); if (map) setTimeout(() => map.resize(), 0);
+  if (draw) { draw.changeMode('simple_select'); applyKind(); changed(); tools(); }
+  routeMarkers();
+});
+if (GS.mode === 'draw' || GS.mode === 'route') { kind = GS.mode; start(); }
 
 // ---------- Easter Egg: Null Island ----------
 // Ein Punkt genau bei 0°/0° lässt kurz die (nicht existierende) Insel erscheinen. Ändert nichts am Export.
@@ -260,4 +278,170 @@ function nullIsland(f) {
   setTimeout(() => { el.style.opacity = '0'; }, 4000);
   setTimeout(() => { m.remove(); islandOn = false; }, 4700);
 }
+
+// ---------- Zeichnen/Routen getrennt anzeigen ----------
+const orig = {};
+function baseFilters() {
+  const ids = [...STYLES.map(x => x.id), 'd-lab-0', 'd-lab-1'];
+  for (const id of ids) for (const L of [id + '.cold', id + '.hot', id]) if (map.getLayer(L) && !(L in orig)) orig[L] = map.getFilter(L) || null;
+}
+function applyKind() {
+  if (!map || !draw) return;
+  baseFilters();
+  const k = kind === 'route' ? ['==', 'user_route', 1] : ['!=', 'user_route', 1];
+  for (const L in orig) if (map.getLayer(L)) map.setFilter(L, orig[L] ? ['all', orig[L], k] : k);
+  if (map.getLayer('rt-prev')) ['rt-prev', 'rt-prev-c'].forEach(l => map.setLayoutProperty(l, 'visibility', kind === 'route' ? 'visible' : 'none'));
+}
+
+// ---------- Routen ----------
+// Auto/Velo/zu Fuss: FOSSGIS-OSRM (routing.openstreetmap.de, max. 1 Anfrage/s, mit Quellenangabe)
+// Zug: BRouter (brouter.de, Profil «rail»), Abschnitt für Abschnitt
+const OSRM = { car: 'https://routing.openstreetmap.de/routed-car', bike: 'https://routing.openstreetmap.de/routed-bike', foot: 'https://routing.openstreetmap.de/routed-foot' };
+const PNAME = { car: 'Auto', bike: 'Velo', foot: 'zu Fuss', rail: 'Zug' };
+const rt = { prof: 'car', stops: [], line: null, km: 0, sec: 0, busy: 0, markers: [], lastCall: 0 };
+const short = n => (n || '').split(',')[0].trim();
+function routeClick(e) {
+  if (kind !== 'route' || !draw) return;
+  if (draw.getFeatureIdsAt(e.point).length) return;   // Klick auf bestehende Route = auswählen
+  if (rt.selBefore || draw.getSelectedIds().length) { rt.selBefore = 0; draw.changeMode('simple_select'); panel(); changed(); return; }
+  addStop([e.lngLat.lng, e.lngLat.lat], null);
+}
+function addStop(ll, name) {
+  if (rt.stops.length >= 12) { $('rInfo').textContent = 'Maximal 12 Punkte.'; return; }
+  const s = { ll, name }; rt.stops.push(s);
+  if (!name) nameOf(s);
+  routeMarkers(); stopsUI(); calc();
+}
+async function nameOf(s) {
+  try {
+    await nomWait();
+    const r = await fetch('https://nominatim.openstreetmap.org/reverse?' + new URLSearchParams({ lat: s.ll[1], lon: s.ll[0], format: 'jsonv2', zoom: 12, 'accept-language': 'de' }));
+    const j = await r.json(); const a = j.address || {};
+    s.name = a.city || a.town || a.village || a.municipality || a.county || a.state || short(j.display_name) || null;
+  } catch (e) {}
+  stopsUI();
+}
+function routeMarkers() {
+  rt.markers.forEach(m => m.remove()); rt.markers = [];
+  if (!map || kind !== 'route') return;
+  rt.stops.forEach((s, i) => {
+    const el = document.createElement('div'); el.className = 'rpin';
+    el.textContent = i === 0 ? 'A' : i === rt.stops.length - 1 ? 'B' : String(i);
+    const m = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(s.ll).addTo(map);
+    m.on('dragend', () => { const p = m.getLngLat(); s.ll = [p.lng, p.lat]; s.name = null; nameOf(s); calc(); });
+    rt.markers.push(m);
+  });
+}
+function stopsUI() {
+  const n = rt.stops.length;
+  $('rStops').innerHTML = n ? rt.stops.map((s, i) => `<li><b>${i === 0 ? 'A' : i === n - 1 ? 'B' : i}</b><span>${esc(s.name || (s.ll[1].toFixed(4) + ', ' + s.ll[0].toFixed(4)))}</span><button type="button" data-rm="${i}" aria-label="Punkt entfernen" title="Entfernen">×</button></li>`).join('')
+    : '<li class="empty">Noch kein Start gesetzt.</li>';
+  if (n < 2) $('rInfo').textContent = n ? 'Jetzt das Ziel setzen.' : '';
+  $('rTake').disabled = !rt.line;
+}
+function fmtDur(s) { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h >= 48 ? Math.round(s / 86400 * 10) / 10 + ' Tage' : h ? h + ' h ' + m + ' min' : m + ' min'; }
+function setPrev(coords) { if (map && map.getSource('rt-prev')) map.getSource('rt-prev').setData({ type: 'FeatureCollection', features: coords ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } }] : [] }); }
+let calcT = 0;
+function calc() { clearTimeout(calcT); calcT = setTimeout(calcNow, 250); }
+async function waitTurn() { const w = 1100 - (Date.now() - rt.lastCall); if (w > 0) await new Promise(r => setTimeout(r, w)); rt.lastCall = Date.now(); }
+async function calcNow() {
+  rt.line = null; setPrev(null); stopsUI();
+  if (rt.stops.length < 2) return;
+  const id = ++rt.busy, pts = rt.stops.map(s => s.ll);
+  $('rInfo').textContent = 'Route wird berechnet …';
+  try {
+    let coords = [], km = 0, sec = 0;
+    if (rt.prof === 'rail') {
+      for (let i = 0; i < pts.length - 1; i++) {
+        await waitTurn(); if (id !== rt.busy) return;
+        $('rInfo').textContent = 'Zugstrecke wird berechnet' + (pts.length > 2 ? ` (Abschnitt ${i + 1} von ${pts.length - 1})` : '') + ' …';
+        const r = await fetch('https://brouter.de/brouter?' + new URLSearchParams({ lonlats: pts[i].join(',') + '|' + pts[i + 1].join(','), profile: 'rail', alternativeidx: 0, format: 'geojson' }));
+        if (!r.ok) throw new Error(r.status === 403 || r.status === 429 ? 'lang' : 'fail');
+        const j = await r.json(), f = j.features && j.features[0];
+        if (!f) throw new Error('fail');
+        const c = f.geometry.coordinates.map(p => [p[0], p[1]]);
+        coords = coords.concat(i ? c.slice(1) : c); km += (+f.properties['track-length'] || 0) / 1000;
+      }
+    } else {
+      await waitTurn();
+      const r = await fetch(OSRM[rt.prof] + '/route/v1/driving/' + pts.map(p => p[0].toFixed(6) + ',' + p[1].toFixed(6)).join(';') + '?overview=full&geometries=geojson');
+      const j = await r.json();
+      if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error(j.code === 'NoRoute' ? 'noroute' : 'fail');
+      coords = j.routes[0].geometry.coordinates; km = j.routes[0].distance / 1000; sec = j.routes[0].duration;
+    }
+    if (id !== rt.busy) return;
+    rt.line = simplify(coords, km); rt.km = km; rt.sec = sec;
+    setPrev(rt.line);
+    { let x0 = 180, y0 = 90, x1 = -180, y1 = -90; for (const [x, y] of rt.line) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const b = map.getBounds(); if (!(b.contains([x0, y0]) && b.contains([x1, y1]))) map.fitBounds([[x0, y0], [x1, y1]], { padding: 60, duration: 600 }); }
+    $('rInfo').textContent = PNAME[rt.prof] + ': ' + GS.fmtN(Math.round(km)) + ' km' + (sec ? ' · ca. ' + fmtDur(sec) : '') + '. Gefällt sie dir? Dann «Route übernehmen».';
+  } catch (e) {
+    if (id !== rt.busy) return;
+    $('rInfo').textContent = e.message === 'lang' ? 'Diese Zugstrecke ist für den kostenlosen Dienst zu lang. Setze ein, zwei Zwischenhalte (z. B. grössere Bahnhöfe), dann klappt es in Teilstücken.'
+      : e.message === 'noroute' ? 'Keine Route gefunden. Liegen Start und Ziel an einer Strasse bzw. einem Weg?'
+      : 'Route konnte nicht berechnet werden. Bitte nochmals versuchen.';
+  }
+  stopsUI();
+}
+// Douglas-Peucker, Toleranz wächst mit der Länge (kurz: ~5 m, 1000 km: ~1 km)
+function simplify(c, km) {
+  const tol = Math.max(0.00005, Math.min(0.01, km / 1e6));
+  if (c.length < 3) return c;
+  const keep = new Uint8Array(c.length); keep[0] = keep[c.length - 1] = 1;
+  const st = [[0, c.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); let md = 0, mi = -1;
+    const [x1, y1] = c[a], [x2, y2] = c[b], dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+    for (let i = a + 1; i < b; i++) {
+      let t = L ? ((c[i][0] - x1) * dx + (c[i][1] - y1) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+      const ex = c[i][0] - (x1 + t * dx), ey = c[i][1] - (y1 + t * dy), d = ex * ex + ey * ey;
+      if (d > md) { md = d; mi = i; }
+    }
+    if (mi > 0 && md > tol * tol) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+  }
+  return c.filter((_, i) => keep[i]);
+}
+$('rProf').addEventListener('click', e => {
+  const b = e.target.closest('[data-p]'); if (!b) return;
+  rt.prof = b.dataset.p; document.querySelectorAll('#rProf button').forEach(x => x.classList.toggle('on', x === b)); calc();
+});
+$('rStops').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; rt.stops.splice(+b.dataset.rm, 1); routeMarkers(); stopsUI(); calc(); });
+function resetRoute() { rt.busy++; rt.stops = []; rt.line = null; setPrev(null); routeMarkers(); stopsUI(); $('rInfo').textContent = ''; }
+$('rReset').addEventListener('click', resetRoute);
+$('rTake').addEventListener('click', () => {
+  if (!rt.line || !draw) return;
+  const a = short(rt.stops[0].name), b = short(rt.stops[rt.stops.length - 1].name);
+  const props = { route: 1, ...def.LineString, label: a && b ? a + ' – ' + b : 'Route ' + PNAME[rt.prof] };
+  const [id] = draw.add({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: rt.line } });
+  resetRoute(); draw.changeMode('simple_select', { featureIds: [id] }); lastSel = null; changed(); panel();
+});
+$('rList').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { draw.delete(del.dataset.del); changed(); return; }
+  const li = e.target.closest('li[data-id]'); if (!li) return;
+  draw.changeMode('simple_select', { featureIds: [li.dataset.id] }); panel(); changed();
+});
+$('rClear').addEventListener('click', () => {
+  const ids = draw ? draw.getAll().features.filter(isRoute).map(f => f.id) : []; if (!ids.length) return;
+  const b = $('rClear');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Wirklich alle Routen löschen?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Alle Routen löschen'; }, 3000); return; }
+  draw.delete(ids); b.dataset.sure = ''; b.textContent = 'Alle Routen löschen'; changed();
+});
+$('rF').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('rQ').value.trim(); if (!q) return;
+  await nomWait(); $('rRes').innerHTML = '<li class="dim">Suche …</li>';
+  try {
+    const r = await fetch(NOMINATIM + '?' + new URLSearchParams({ q, format: 'jsonv2', limit: 6, 'accept-language': 'de' }));
+    const list = await r.json(); rt.res = list;
+    $('rRes').innerHTML = list.length ? list.map((x, i) => `<li data-i="${i}"><div>${esc(x.name || short(x.display_name))}<small>${esc(x.display_name)}</small></div></li>`).join('') : '<li class="dim">Nichts gefunden.</li>';
+  } catch (err) { $('rRes').innerHTML = '<li class="dim">Suche nicht erreichbar.</li>'; }
+});
+$('rRes').addEventListener('click', e => {
+  const li = e.target.closest('li[data-i]'); if (!li || !rt.res) return;
+  const x = rt.res[+li.dataset.i]; $('rRes').innerHTML = ''; $('rQ').value = '';
+  addStop([+x.lon, +x.lat], x.name || short(x.display_name));
+  if (map && rt.stops.length === 1) map.flyTo({ center: [+x.lon, +x.lat], zoom: 10, duration: 600 });
+});
+stopsUI();
 }
