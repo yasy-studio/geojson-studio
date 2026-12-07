@@ -270,8 +270,33 @@ GS.onMap(m => {
     tip.style.display = 'block'; tip.style.left = (e.point.x + 14) + 'px'; tip.style.top = (e.point.y + 10) + 'px';
   });
   draw();
+  if (GS.mode === 'osm') loadBase();
 });
-GS.onMode(m => { if (map) mapLayerIds.forEach(l => map.setLayoutProperty(l, 'visibility', m === 'osm' ? 'visible' : 'none')); if (m === 'osm' && o.area) fit(); });
+// Detailkarte im Hintergrund (OpenFreeMap «dark»), wird beim ersten Wechsel in den OSM-Modus geladen
+const BASE = 'https://tiles.openfreemap.org/styles/dark';
+let baseIds = null, baseLoading = false;
+async function loadBase() {
+  if (baseIds || baseLoading || !map) return; baseLoading = true;
+  try {
+    const r = await fetch(BASE); if (!r.ok) throw 0;
+    const st = await r.json();
+    map.setGlyphs(st.glyphs); if (st.sprite) map.setSprite(st.sprite);
+    for (const k in st.sources) map.addSource('b-' + k, st.sources[k]);
+    const before = mapLayerIds[0], ids = [];
+    for (const l of st.layers) {
+      const L = { ...l, id: 'b-' + l.id, layout: { ...(l.layout || {}), visibility: 'none' } };
+      if (l.source) L.source = 'b-' + l.source;
+      try { map.addLayer(L, before); ids.push(L.id); } catch (e) {}
+    }
+    baseIds = ids; showBase(GS.mode === 'osm');
+  } catch (e) { baseLoading = false; }
+}
+function showBase(on) {
+  if (!map || !baseIds) return;
+  baseIds.forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'));
+  ['w-fill', 'w-line'].forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'none' : 'visible'));
+}
+GS.onMode(m => { if (map) mapLayerIds.forEach(l => map.setLayoutProperty(l, 'visibility', m === 'osm' ? 'visible' : 'none')); if (m === 'osm') loadBase(); showBase(m === 'osm'); if (m === 'osm' && o.area) fit(); });
 function fit() { const b = o.areaIdx.bb; map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, maxZoom: 13, duration: 600 }); }
 
 // ---------- UI ----------
