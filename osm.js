@@ -1,4 +1,4 @@
-// GeoJSON Studio – Detail (OSM): Gebiet suchen, Ebenen über Overpass laden, zuschneiden, vereinfachen, exportieren
+// GeoJSON Studio – Gebiete & mehr (OSM): Gebiet suchen, Ebenen über Overpass laden, zuschneiden, vereinfachen, exportieren
 {
 const $ = id => document.getElementById(id);
 const GS = window.GS;
