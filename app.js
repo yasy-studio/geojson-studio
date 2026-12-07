@@ -226,6 +226,35 @@ function autoName() {
 }
 function ext() { return document.querySelector('[name=fmt]:checked').value === 'topojson' ? '.topojson' : '.geojson'; }
 
+// ---------- Umstrittene Gebiete (neutraler Hinweis, kein Export) ----------
+const DISPUTE = {
+  UKR: 'Krim 2014 von Russland annektiert, Teile im Osten und Süden seit 2022 von Russland besetzt. Der Frontverlauf ändert sich laufend. International gehören diese Gebiete zur Ukraine.',
+  RUS: 'Russland beansprucht ukrainische Gebiete (u. a. die Krim), die international zur Ukraine gehören. Japan beansprucht die südlichen Kurilen.',
+  GEO: 'Abchasien und Südossetien sind de facto abgespalten und werden von Russland als Staaten anerkannt.',
+  MDA: 'Transnistrien ist de facto abgespalten, international nicht anerkannt.',
+  CYP: 'Der Norden (Nordzypern) ist de facto abgespalten und nur von der Türkei anerkannt.',
+  CYN: 'Nur von der Türkei anerkannt, international Teil Zyperns.',
+  KOS: 'Von vielen, aber nicht allen Staaten anerkannt. Serbien betrachtet Kosovo als Teil Serbiens.',
+  SRB: 'Serbien erkennt die Unabhängigkeit Kosovos nicht an.',
+  ISR: 'Golanhöhen und Ostjerusalem von Israel annektiert, international mehrheitlich nicht anerkannt. Das Westjordanland ist besetzt.',
+  PSX: 'Westjordanland und Gaza: Status und Grenzen umstritten, teilweise von Israel besetzt oder kontrolliert.',
+  SYR: 'Die Golanhöhen sind seit 1967 von Israel besetzt und annektiert, international mehrheitlich als syrisch betrachtet.',
+  MAR: 'Kontrolliert den Grossteil der Westsahara, deren Status ungeklärt ist.',
+  SAH: 'Status ungeklärt: grösstenteils von Marokko kontrolliert, von der Polisario als eigener Staat beansprucht.',
+  IND: 'Kaschmir ist zwischen Indien, Pakistan und China umstritten. China beansprucht Arunachal Pradesh.',
+  PAK: 'Kaschmir ist zwischen Pakistan, Indien und China umstritten.',
+  KAS: 'Siachen-Gletscher: zwischen Indien und Pakistan umstritten.',
+  CHN: 'Beansprucht Taiwan und Arunachal Pradesh. Indien beansprucht Aksai Chin.',
+  TWN: 'Von der Volksrepublik China beansprucht, nur von wenigen Staaten offiziell anerkannt.',
+  SOM: 'Somaliland im Norden ist de facto unabhängig, international kaum anerkannt.',
+  SOL: 'De facto unabhängig, international kaum anerkannt, offiziell Teil Somalias.',
+  JPN: 'Beansprucht die südlichen Kurilen, die Russland kontrolliert.',
+  FLK: 'Britisches Überseegebiet, von Argentinien beansprucht.',
+  ARG: 'Beansprucht die Falklandinseln (Malwinen).',
+  GUY: 'Die Region Essequibo wird von Venezuela beansprucht.',
+  VEN: 'Beansprucht die Region Essequibo in Guyana.',
+};
+
 // ---------- UI ----------
 function renderSel() {
   const ids = [...st.sel].filter(id => D && D.byId.has(id));
@@ -233,8 +262,12 @@ function renderSel() {
   $('selHead').textContent = ids.length ? `Auswahl (${ids.length})` : 'Auswahl';
   $('sel').innerHTML = ids.length ? ids.map(id => {
     const p = D.geoms[D.byId.get(id)].properties;
-    return `<li><div>${esc(p.name)}<span>${esc(p.iso_a3 || id)}</span></div><button type="button" data-rm="${esc(id)}" aria-label="${esc(p.name)} entfernen">×</button></li>`;
+    const dn = DISPUTE[id];
+    return `<li><div>${esc(p.name)}<span>${esc(p.iso_a3 || id)}</span>${dn ? `<em class="disp" title="${esc(dn)}">umstritten</em>` : ''}</div><button type="button" data-rm="${esc(id)}" aria-label="${esc(p.name)} entfernen">×</button></li>`;
   }).join('') : '<li class="empty" style="display:block">Noch nichts gewählt. Land suchen, Region wählen oder auf die Karte klicken.</li>';
+  const dis = ids.filter(id => DISPUTE[id]);
+  $('selDisp').hidden = !dis.length;
+  $('selDisp').innerHTML = dis.length ? '<b>Hinweis: umstrittene Gebiete in der Auswahl</b>' + dis.map(id => `<p><strong>${esc(D.geoms[D.byId.get(id)].properties.name)}:</strong> ${esc(DISPUTE[id])}</p>`).join('') + '<p class="src">Grenzen je nach Schalter «Völkerrechtlich» oder «De facto» (rechts). Stand Dez. 2026, ohne Gewähr.</p>' : '';
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.p === st.preset));
 }
 
