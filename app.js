@@ -481,3 +481,15 @@ $('cp').addEventListener('click', copy);
   }
 })();
 }
+
+// ---------- Easter Egg: 5x aufs Logo klicken ----------
+(() => {
+  const logo = document.querySelector('.logo'); if (!logo) return;
+  let n = 0, t = 0;
+  logo.addEventListener('click', () => {
+    clearTimeout(t); t = setTimeout(() => { n = 0; }, 1500);
+    if (++n < 5) return;
+    n = 0; logo.classList.remove('egg'); void logo.getBoundingClientRect(); logo.classList.add('egg');
+    setTimeout(() => logo.classList.remove('egg'), 1500);
+  });
+})();

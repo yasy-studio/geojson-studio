@@ -49,7 +49,7 @@ async function start() {
     }));
     let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
     if (saved && saved.features && saved.features.length) { draw.add(saved); fit(); }
-    map.on('draw.create', e => { e.features.forEach(f => applyDefaults(f)); changed(); });
+    map.on('draw.create', e => { e.features.forEach(f => applyDefaults(f)); changed(); e.features.forEach(nullIsland); });
     map.on('draw.update', changed);
     map.on('draw.delete', changed);
     map.on('draw.selectionchange', panel);
@@ -246,4 +246,19 @@ $('dRes').addEventListener('click', e => {
 
 GS.onMode(m => { if (m === 'draw') { start(); if (map) setTimeout(() => map.resize(), 0); } });
 if (GS.mode === 'draw') start();
+
+// ---------- Easter Egg: Null Island ----------
+// Ein Punkt genau bei 0°/0° lässt kurz die (nicht existierende) Insel erscheinen. Ändert nichts am Export.
+let islandOn = false;
+function nullIsland(f) {
+  if (islandOn || !f.geometry || f.geometry.type !== 'Point') return;
+  const [x, y] = f.geometry.coordinates, a = map.project([0, 0]), b = map.project([x, y]);
+  if (Math.hypot(a.x - b.x, a.y - b.y) > 14 && Math.hypot(x, y) > 0.01) return;
+  islandOn = true;
+  const el = document.createElement('div'); el.className = 'nullisland';
+  el.innerHTML = '<div class="ni"><svg width="70" height="54" viewBox="0 0 70 54" aria-hidden="true"><ellipse cx="35" cy="47" rx="33" ry="6" fill="#d0e2ec"/><ellipse cx="35" cy="44" rx="20" ry="6" fill="#e3b13e"/><path d="M36 44c0-10 -2-20 2-30" stroke="#704600" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M38 14c-6-6-14-5-18 0c6-2 11-1 18 0zM38 14c4-7 12-8 17-4c-6 0-11 1-17 4zM38 14c-2-6-7-10-13-10c5 2 9 5 13 10zM38 14c6-2 13 1 15 7c-5-4-10-6-15-7zM38 14c-5 0-11 4-12 10c3-5 7-8 12-10z" fill="#478c5b"/><circle cx="40" cy="17" r="1.8" fill="#704600"/></svg><br><span>Willkommen auf Null Island 🏝</span></div>';
+  const m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -8] }).setLngLat([0, 0]).addTo(map);
+  setTimeout(() => { el.style.opacity = '0'; }, 4000);
+  setTimeout(() => { m.remove(); islandOn = false; }, 4700);
+}
 }
