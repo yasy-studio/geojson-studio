@@ -1,0 +1,10 @@
+const fs=require('fs'),ts=require('topojson-server');
+const [src,out]=process.argv.slice(2);
+const j=JSON.parse(fs.readFileSync(src));
+const NM={CYP:'Zypern',CHN:'China',CYN:'Nordzypern',TWN:'Taiwan',FSM:'Mikronesien',MDA:'Moldau',UMI:'Kleinere Amerikanische Überseeinseln',CYM:'Kaimaninseln',USG:'Guantánamo (US-Marinebasis)'};
+const n=v=>v==='-99'?null:v;
+const fc={type:'FeatureCollection',features:j.features.map(f=>{const p=f.properties;return {type:'Feature',id:p.ADM0_A3,geometry:f.geometry,properties:{name:NM[p.ADM0_A3]||p.NAME_DE,name_en:p.NAME_EN,iso_a2:n(p.ISO_A2_EH),iso_a3:p.ADM0_A3==='KOS'?'XKX':n(p.ISO_A3_EH),k:p.CONTINENT,r:p.SUBREGION}}})};
+const t=ts.topology({c:fc},1e6);
+t.bbox=t.bbox.map(v=>+v.toFixed(6));
+fs.writeFileSync(out,JSON.stringify(t));
+console.log(out,fs.statSync(out).size);

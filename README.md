@@ -1,0 +1,9 @@
+# Download GeoJSON
+
+Werkzeug fürs Team: Länder und Regionen, OpenStreetMap-Daten und eigene Zeichnungen als GeoJSON herunterladen, fertig gestylt für Q.
+
+Online: https://yasy-studio.github.io/geojson-studio/
+
+- Länderdaten: Natural Earth 1:10 Mio. (gemeinfrei), neu erzeugbar mit `build_laenderdaten.js`
+- Detail: © OpenStreetMap-Mitwirkende (ODbL), über Nominatim und Overpass
+- Zeichnen: Hintergrundkarte OpenFreeMap

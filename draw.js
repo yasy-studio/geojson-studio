@@ -1,0 +1,249 @@
+// GeoJSON Studio – Zeichnen: Punkte, Linien und Flächen selber zeichnen, stylen und Q-fertig exportieren
+{
+const $ = id => document.getElementById(id);
+const GS = window.GS, esc = GS.esc;
+const BASE = 'https://tiles.openfreemap.org/styles/positron';   // helle Strassenkarte, frei nutzbar, ohne Schlüssel
+const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
+const KEY = 'gj-zeichnen-v1';
+const QRED = '#c31906';   // Q-Standardfarbe
+// Q-Markertypen (Handbuch Expertenmodus Q). In der PDF ist die Liste abgeschnitten, «water» ist geraten.
+const TYPES = [['point', 'Punkt'], ['point-outline', 'Punkt mit Umriss'], ['point-outline-prominent', 'Punkt mit Umriss, gross'], ['country', 'Land'], ['capital', 'Hauptstadt'], ['city', 'Stadt'], ['water', 'Gewässer'], ['label', 'Nur Beschriftung'], ['uncertain-place', 'Unsicherer Ort'], ['event', 'Ereignis'], ['epicenter', 'Epizentrum'], ['explosion', 'Explosion'], ['fire', 'Feuer'], ['flag', 'Flagge'], ['airplane', 'Flugzeug'], ['car', 'Auto'], ['train', 'Zug'], ['house', 'Haus'], ['monument', 'Denkmal'], ['mountain', 'Berg'], ['port', 'Hafen']];
+const POS = [['right', 'rechts'], ['left', 'links'], ['top', 'oben'], ['bottom', 'unten'], ['topright', 'oben rechts'], ['bottomright', 'unten rechts'], ['topleft', 'oben links'], ['bottomleft', 'unten links']];
+const KIND = { Point: 'Punkt', LineString: 'Linie', Polygon: 'Fläche' };
+const QPROPS = ['label', 'type', 'labelPosition', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-dashed'];
+// Startwerte = Q-Standard; danach merkt sich jede Art die zuletzt gewählten Werte
+const def = {
+  Polygon: { fill: QRED, 'fill-opacity': 0.35, stroke: QRED, 'stroke-width': 0 },
+  LineString: { stroke: QRED, 'stroke-width': 2 },
+  Point: { type: 'point' },
+};
+let map = null, draw = null, started = false, tgt = 'fill', lastSearch = 0, lastSel = null;
+
+// ---------- Karte ----------
+const FALLBACK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e9e9ec' } }] };
+async function start() {
+  if (started) return; started = true;
+  let style = null, base = true;
+  try { const r = await fetch(BASE); if (!r.ok) throw 0; style = await r.json(); }
+  catch (e) { style = FALLBACK; base = false; }
+  $('dNote').textContent = base ? '' : 'Hintergrundkarte nicht erreichbar (in der Claude-Vorschau gesperrt). Gezeichnet werden kann trotzdem, auf GitHub erscheinen die Strassen.';
+  map = new maplibregl.Map({ container: 'dmap', style, center: [8.54, 47.37], zoom: 11, attributionControl: { compact: true }, dragRotate: false });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  map.doubleClickZoom.disable();
+  map.on('load', () => {
+    if (!base && GS.world) {
+      map.addSource('w', { type: 'geojson', data: GS.world });
+      map.addLayer({ id: 'w-f', type: 'fill', source: 'w', paint: { 'fill-color': '#f7f7f8' } });
+      map.addLayer({ id: 'w-l', type: 'line', source: 'w', paint: { 'line-color': '#b9b9c2', 'line-width': 0.8 } });
+    }
+    const C = MapboxDraw.constants.classes;
+    C.CANVAS = 'maplibregl-canvas'; C.CONTROL_BASE = 'maplibregl-ctrl'; C.CONTROL_PREFIX = 'maplibregl-ctrl-'; C.CONTROL_GROUP = 'maplibregl-ctrl-group'; C.ATTRIBUTION = 'maplibregl-ctrl-attrib';
+    draw = new MapboxDraw({ displayControlsDefault: false, userProperties: true, styles: STYLES });
+    map.addControl(draw);
+    // Beschriftungen nur, wenn die Karte Schriften mitbringt
+    const font = (style.layers || []).map(l => l.layout && l.layout['text-font']).find(f => Array.isArray(f));
+    if (style.glyphs && font) ['mapbox-gl-draw-cold', 'mapbox-gl-draw-hot'].forEach((src, i) => map.addLayer({
+      id: 'd-lab-' + i, type: 'symbol', source: src, filter: ['all', ['==', ['get', 'meta'], 'feature'], ['has', 'user_label']],
+      layout: { 'text-field': ['get', 'user_label'], 'text-font': font, 'text-size': 13, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'symbol-placement': 'point' },
+      paint: { 'text-color': '#333', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
+    }));
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (saved && saved.features && saved.features.length) { draw.add(saved); fit(); }
+    map.on('draw.create', e => { e.features.forEach(f => applyDefaults(f)); changed(); });
+    map.on('draw.update', changed);
+    map.on('draw.delete', changed);
+    map.on('draw.selectionchange', panel);
+    map.on('draw.modechange', tools);
+    changed(); tools();
+  });
+}
+
+const col = (k, d) => ['coalesce', ['get', 'user_' + k], d];
+const STYLES = [
+  { id: 'd-fill', type: 'fill', filter: ['all', ['==', '$type', 'Polygon']], paint: { 'fill-color': col('fill', QRED), 'fill-opacity': col('fill-opacity', 0.35) } },
+  { id: 'd-fill-line', type: 'line', filter: ['all', ['==', '$type', 'Polygon']], layout: { 'line-join': 'round' }, paint: { 'line-color': col('stroke', QRED), 'line-width': col('stroke-width', 0) } },
+  { id: 'd-line', type: 'line', filter: ['all', ['==', '$type', 'LineString'], ['!=', 'user_stroke-dashed', 1]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': col('stroke', QRED), 'line-width': col('stroke-width', 2) } },
+  { id: 'd-line-dash', type: 'line', filter: ['all', ['==', '$type', 'LineString'], ['==', 'user_stroke-dashed', 1]], paint: { 'line-color': col('stroke', QRED), 'line-width': col('stroke-width', 2), 'line-dasharray': [3, 2] } },
+  { id: 'd-sel', type: 'line', filter: ['all', ['==', 'active', 'true'], ['!=', '$type', 'Point']], paint: { 'line-color': '#2f6fe0', 'line-width': 1.2, 'line-dasharray': [2, 2] } },
+  { id: 'd-mid', type: 'circle', filter: ['all', ['==', 'meta', 'midpoint']], paint: { 'circle-radius': 3.5, 'circle-color': '#5b9dff', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } },
+  { id: 'd-vertex', type: 'circle', filter: ['all', ['==', 'meta', 'vertex'], ['==', '$type', 'Point']], paint: { 'circle-radius': 5.5, 'circle-color': '#2f6fe0', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } },
+  { id: 'd-point', type: 'circle', filter: ['all', ['==', '$type', 'Point'], ['==', 'meta', 'feature']], paint: { 'circle-radius': ['case', ['==', ['get', 'active'], 'true'], 7, 5.5], 'circle-color': '#1f2023', 'circle-stroke-color': ['case', ['==', ['get', 'active'], 'true'], '#2f6fe0', '#ffffff'], 'circle-stroke-width': 2 } },
+];
+
+// ---------- Objekte ----------
+function applyDefaults(f) {
+  const d = def[f.geometry.type] || {};
+  for (const [k, v] of Object.entries(d)) draw.setFeatureProperty(f.id, k, v);
+  draw.add(draw.get(f.id));
+}
+function setProp(k, v) {
+  const sel = draw.getSelected().features; if (!sel.length) return;
+  for (const f of sel) {
+    draw.setFeatureProperty(f.id, k, v === null ? undefined : v);
+    const g = draw.get(f.id); if (v === null) delete g.properties[k];
+    draw.add(g);
+    // neue Objekte derselben Art bekommen diesen Stil auch
+    if (k !== 'label' && def[f.geometry.type]) { if (v === null) delete def[f.geometry.type][k]; else def[f.geometry.type][k] = v; }
+  }
+  changed();
+}
+function changed() {
+  if (!draw) return;
+  const all = draw.getAll();
+  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) {}
+  const sel = new Set(draw.getSelectedIds());
+  $('dList').innerHTML = all.features.length ? all.features.map((f, i) =>
+    `<li class="${sel.has(f.id) ? 'act' : ''}" data-id="${esc(f.id)}"><i class="k ${f.geometry.type}" style="--c:${esc(f.properties.fill || f.properties.stroke || '#9a9b9f')}"></i><span>${esc(f.properties.label || KIND[f.geometry.type] + ' ' + (i + 1))}</span><button type="button" data-del="${esc(f.id)}" aria-label="Löschen">×</button></li>`).join('')
+    : '<li class="empty">Noch nichts gezeichnet.</li>';
+  const n = all.features.length, text = exportText();
+  $('dN').textContent = GS.fmtN(n); $('dB').textContent = n ? GS.fmtB(new Blob([text]).size) : '0 KB';
+  $('dDl').disabled = $('dCp').disabled = !n;
+  panel();
+}
+function round(c) { return typeof c[0] === 'number' ? [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6] : c.map(round); }
+function exportText() {
+  const fs = draw.getAll().features.map(f => {
+    const p = {}; for (const k of QPROPS) if (f.properties[k] !== undefined && f.properties[k] !== '') p[k] = f.properties[k];
+    return { type: 'Feature', properties: p, geometry: { type: f.geometry.type, coordinates: round(f.geometry.coordinates) } };
+  });
+  return JSON.stringify({ type: 'FeatureCollection', features: fs });
+}
+function fit() {
+  const all = draw.getAll().features; if (!all.length) return;
+  let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+  const walk = c => { if (typeof c[0] === 'number') { x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]); y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); } else c.forEach(walk); };
+  all.forEach(f => walk(f.geometry.coordinates));
+  map.fitBounds([[x0, y0], [x1, y1]], { padding: 60, maxZoom: 15, duration: 0 });
+}
+
+// ---------- Werkzeuge ----------
+const MODES = { point: 'draw_point', line: 'draw_line_string', poly: 'draw_polygon', select: 'simple_select' };
+const HINT = {
+  draw_point: 'Auf die Karte klicken, um einen Punkt zu setzen.',
+  draw_line_string: 'Für jeden Knick einmal klicken. Doppelklick oder Enter beendet die Linie, Esc bricht ab.',
+  draw_polygon: 'Für jede Ecke einmal klicken. Doppelklick oder Enter schliesst die Fläche, Esc bricht ab.',
+  simple_select: 'Objekt anklicken, um es zu stylen. Ziehen verschiebt es.',
+  direct_select: 'Blaue Punkte ziehen, um die Form zu ändern. Kleine Punkte dazwischen fügen neue Punkte ein.',
+};
+function tools() {
+  if (!draw) return;
+  const m = draw.getMode();
+  document.querySelectorAll('#dTools [data-t]').forEach(b => { const on = MODES[b.dataset.t] === m || (b.dataset.t === 'select' && m === 'direct_select'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('dHint').textContent = HINT[m] || '';
+}
+$('dTools').addEventListener('click', e => {
+  const b = e.target.closest('[data-t]'); if (!b || !draw) return;
+  draw.changeMode(MODES[b.dataset.t]); tools();
+});
+$('dList').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { draw.delete(del.dataset.del); changed(); return; }
+  const li = e.target.closest('li[data-id]'); if (!li) return;
+  draw.changeMode('simple_select', { featureIds: [li.dataset.id] }); panel(); changed();
+});
+$('dClear').addEventListener('click', () => {
+  if (!draw || !draw.getAll().features.length) return;
+  if ($('dClear').dataset.sure !== '1') { $('dClear').dataset.sure = '1'; $('dClear').textContent = 'Wirklich alles löschen?'; setTimeout(() => { $('dClear').dataset.sure = ''; $('dClear').textContent = 'Alles löschen'; }, 3000); return; }
+  draw.deleteAll(); $('dClear').dataset.sure = ''; $('dClear').textContent = 'Alles löschen'; changed();
+});
+$('dImp').addEventListener('click', () => {
+  $('dImpMsg').textContent = '';
+  try {
+    const j = JSON.parse($('dImpTxt').value);
+    const fc = j.type === 'FeatureCollection' ? j : j.type === 'Feature' ? { type: 'FeatureCollection', features: [j] } : { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: j }] };
+    const ids = draw.add(fc); $('dImpTxt').value = ''; changed(); fit();
+    $('dImpMsg').textContent = ids.length + ' Objekt(e) übernommen.';
+  } catch (e) { $('dImpMsg').textContent = 'Das ist kein gültiges GeoJSON.'; }
+});
+
+// ---------- Stil-Panel ----------
+function swatches(cur, list) {
+  return list.map(([n, h]) => `<button type="button" class="sw${cur === h ? ' on' : ''}" data-c="${esc(h)}" style="background:${esc(h)}" title="${esc(n)} ${esc(h)}" aria-label="${esc(n)}"></button>`).join('');
+}
+const lab = h => h ? (h === QRED ? 'Q-Rot' : GS.CNAME.get(h) || h) : 'Ohne';
+const chip = h => `<i class="${h ? '' : 'none'}" style="${h ? 'background:' + esc(h) : ''}"></i>`;
+function panel() {
+  if (!draw) return;
+  const sel = draw.getSelected().features, f = sel[0];
+  $('dEmpty').hidden = !!f; $('dEdit').hidden = !f;
+  if (!f) return;
+  const t = f.geometry.type, p = f.properties;
+  $('dKind').textContent = KIND[t] + (sel.length > 1 ? ` (${sel.length} gewählt)` : '');
+  if (document.activeElement !== $('dLabel')) $('dLabel').value = p.label || '';
+  $('dPoint').hidden = t !== 'Point'; $('dColors').hidden = t === 'Point';
+  if (t === 'Point') {
+    $('dType').value = p.type || 'point'; $('dPos').value = p.labelPosition || 'right';
+    return;
+  }
+  if (f.id !== lastSel) { tgt = t === 'LineString' ? 'stroke' : 'fill'; lastSel = f.id; }
+  if (t === 'LineString') tgt = 'stroke';
+  $('dTg').hidden = t !== 'Polygon';
+  const fill = p['fill-opacity'] === 0 ? null : (p.fill || QRED), stroke = (p['stroke-width'] === 0 && t === 'Polygon') ? null : (p.stroke || QRED);
+  $('dTgFill').innerHTML = chip(fill) + '<span>Fläche<b>' + esc(lab(fill)) + '</b></span>';
+  $('dTgStroke').innerHTML = chip(stroke) + '<span>Rand<b>' + esc(lab(stroke)) + '</b></span>';
+  $('dTgFill').classList.toggle('on', tgt === 'fill'); $('dTgStroke').classList.toggle('on', tgt === 'stroke');
+  const cur = tgt === 'fill' ? fill : stroke;
+  const none = t === 'Polygon' ? `<button type="button" class="sw none${cur === null ? ' on' : ''}" data-c="" title="Ohne Farbe" aria-label="Ohne Farbe"></button>` : '';
+  $('dSw1h').textContent = tgt === 'fill' ? 'Standard' : 'Linien';
+  $('dSw1').innerHTML = none + swatches(cur, [['Q-Rot', QRED], ...(tgt === 'fill' ? GS.STD : GS.LINES)]);
+  $('dSw2').innerHTML = swatches(cur, GS.SPEZ);
+  $('dOwn').value = cur || '#ffffff';
+  $('dOpRow').hidden = tgt !== 'fill';
+  const op = p['fill-opacity'] ?? 0.35; $('dOp').value = Math.round((op || 0.35) * 100); $('dOpTxt').textContent = Math.round((op || 0.35) * 100) + ' %'; $('dOp').disabled = fill === null;
+  $('dWRow').hidden = tgt !== 'stroke';
+  const w = p['stroke-width'] ?? (t === 'Polygon' ? 0 : 2); $('dW').value = w || 1; $('dWTxt').textContent = (w || 0) + ' px'; $('dW').disabled = stroke === null;
+  $('dDashRow').hidden = t !== 'LineString'; $('dDash').checked = p['stroke-dashed'] === 1;
+}
+function pick(h) {
+  const f = draw.getSelected().features[0]; if (!f) return;
+  const poly = f.geometry.type === 'Polygon';
+  if (tgt === 'fill') {
+    if (h) { setProp('fill', h); setProp('fill-opacity', +$('dOp').value / 100 || 0.35); } else { setProp('fill', null); setProp('fill-opacity', 0); }
+  } else if (h) { setProp('stroke', h); if (poly && !f.properties['stroke-width']) setProp('stroke-width', 1); }
+  else { setProp('stroke', null); setProp('stroke-width', 0); }
+}
+$('dColors').addEventListener('click', e => { const b = e.target.closest('.sw[data-c]'); if (b) pick(b.dataset.c || null); });
+$('dTgFill').addEventListener('click', () => { tgt = 'fill'; panel(); });
+$('dTgStroke').addEventListener('click', () => { tgt = 'stroke'; panel(); });
+$('dOwn').addEventListener('change', () => pick($('dOwn').value));
+$('dOp').addEventListener('input', () => setProp('fill-opacity', +$('dOp').value / 100));
+$('dW').addEventListener('input', () => setProp('stroke-width', +$('dW').value));
+$('dDash').addEventListener('change', () => setProp('stroke-dashed', $('dDash').checked ? 1 : null));
+$('dLabel').addEventListener('input', () => setProp('label', $('dLabel').value.trim() || null));
+$('dType').innerHTML = TYPES.map(([v, n]) => `<option value="${v}">${esc(n)} (${v})</option>`).join('');
+$('dPos').innerHTML = POS.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('');
+$('dType').addEventListener('change', () => setProp('type', $('dType').value));
+$('dPos').addEventListener('change', () => setProp('labelPosition', $('dPos').value === 'right' ? null : $('dPos').value));
+
+// ---------- Export ----------
+$('dDl').addEventListener('click', async () => {
+  const name = (GS.slug($('dFn').value.trim()) || 'zeichnung') + '.geojson';
+  $('dMsg').textContent = await GS.saveText(name, exportText()) || '';
+});
+$('dCp').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(exportText()); $('dCp').textContent = 'Kopiert ✓'; }
+  catch (e) { $('dMsg').textContent = 'Kopieren nicht möglich.'; }
+  setTimeout(() => { $('dCp').textContent = 'Kopieren'; }, 1500);
+});
+
+// ---------- Ort suchen (Nominatim, nur auf Enter, max. 1 Anfrage pro Sekunde) ----------
+$('dF').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('dQ').value.trim(); if (!q || !map) return;
+  const wait = 1100 - (Date.now() - lastSearch); if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  lastSearch = Date.now(); $('dRes').innerHTML = '<li class="dim">Suche …</li>';
+  try {
+    const r = await fetch(NOMINATIM + '?' + new URLSearchParams({ q, format: 'jsonv2', limit: 6, 'accept-language': 'de' }));
+    const list = await r.json();
+    $('dRes').innerHTML = list.length ? list.map(x => `<li data-bb="${esc(x.boundingbox.join(','))}"><div>${esc(x.name || x.display_name.split(',')[0])}<small>${esc(x.display_name)}</small></div></li>`).join('') : '<li class="dim">Nichts gefunden.</li>';
+  } catch (err) { $('dRes').innerHTML = '<li class="dim">Suche nicht erreichbar.</li>'; }
+});
+$('dRes').addEventListener('click', e => {
+  const li = e.target.closest('li[data-bb]'); if (!li) return;
+  const [s, n, w, ea] = li.dataset.bb.split(',').map(Number);
+  map.fitBounds([[w, s], [ea, n]], { padding: 40, maxZoom: 17, duration: 600 }); $('dRes').innerHTML = '';
+});
+
+GS.onMode(m => { if (m === 'draw') { start(); if (map) setTimeout(() => map.resize(), 0); } });
+if (GS.mode === 'draw') start();
+}
