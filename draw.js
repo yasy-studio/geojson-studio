@@ -322,7 +322,9 @@ function applyKind() {
   if (!map || !draw) return;
   baseFilters();
   const k = kind === 'route' ? ['==', 'user_route', 1] : ['!=', 'user_route', 1];
-  for (const L in orig) if (map.getLayer(L)) map.setFilter(L, orig[L] ? ['all', orig[L], k] : k);
+  // Beschriftungen nutzen die neue Ausdruckssyntax, die Draw-Ebenen die alte: nicht mischen
+  const kx = kind === 'route' ? ['==', ['get', 'user_route'], 1] : ['!=', ['get', 'user_route'], 1];
+  for (const L in orig) if (map.getLayer(L)) { const kk = L.startsWith('d-lab') ? kx : k; map.setFilter(L, orig[L] ? ['all', orig[L], kk] : kk); }
   if (map.getLayer('rt-prev')) ['rt-prev', 'rt-prev-c'].forEach(l => map.setLayoutProperty(l, 'visibility', kind === 'route' ? 'visible' : 'none'));
 }
 
