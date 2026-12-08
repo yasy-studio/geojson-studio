@@ -368,19 +368,26 @@ async function copy() {
 }
 
 // ---------- Karte ----------
+// Farben der Weltkarte je nach Hell/Dunkel (hell = J's Standardfarben)
+const WCOL = { dark: { bg: '#0e0f11', land: '#2b2d31', hov: '#3a3d43', line: '#4a4d54' }, light: { bg: '#d0e2ec', land: '#f0f0f2', hov: '#e3e3e8', line: '#b9b9c4' } };
+const wFill = () => ['case', ['boolean', ['feature-state', 'hover'], false], WCOL[GS.theme].hov, WCOL[GS.theme].land];
+function themeMap() {
+  if (!map || !mapReady) return; const c = WCOL[GS.theme];
+  map.setPaintProperty('bg', 'background-color', c.bg); map.setPaintProperty('w-fill', 'fill-color', wFill()); map.setPaintProperty('w-line', 'line-color', c.line);
+}
 function initMap() {
   map = new maplibregl.Map({
     container: 'map', attributionControl: false, renderWorldCopies: false, dragRotate: false, pitchWithRotate: false,
     center: [15, 35], zoom: 1.3, minZoom: 0.5, maxZoom: 16,
-    style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0e0f11' } }] },
+    style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': WCOL[GS.theme].bg } }] },
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.on('load', () => {
     map.addSource('world', { type: 'geojson', data: D.display, promoteId: 'aid', tolerance: 0.3 });
     map.addSource('prev', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, tolerance: 0 });
-    map.addLayer({ id: 'w-fill', type: 'fill', source: 'world', paint: { 'fill-color': ['case', ['boolean', ['feature-state', 'hover'], false], '#3a3d43', '#2b2d31'] } });
-    map.addLayer({ id: 'w-line', type: 'line', source: 'world', paint: { 'line-color': '#4a4d54', 'line-width': 0.6 } });
+    map.addLayer({ id: 'w-fill', type: 'fill', source: 'world', paint: { 'fill-color': wFill() } });
+    map.addLayer({ id: 'w-line', type: 'line', source: 'world', paint: { 'line-color': WCOL[GS.theme].line, 'line-width': 0.6 } });
     map.addLayer({ id: 'p-fill', type: 'fill', source: 'prev', paint: { 'fill-color': ['coalesce', ['get', 'fill'], '#5b9dff'], 'fill-opacity': ['coalesce', ['get', 'fill-opacity'], 0.3] } });
     map.addLayer({ id: 'p-line', type: 'line', source: 'prev', paint: { 'line-opacity': ['case', ['==', ['get', 'stroke-width'], 0], 0, 1], 'line-color': ['coalesce', ['get', 'stroke'], '#7db2ff'], 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.8, 6, 1.6] } });
     mapReady = true; renderSel(); update(st.sel.size > 0);
@@ -432,7 +439,22 @@ window.GS = {
   get world() { return D ? D.display : null; },
   saveText, esc, fmtB, fmtN, slug, nice, keepShapes, R, STD, SPEZ, LINES, CNAME,
   get preview() { return !!dlNs; },
+  // Hell/Dunkel: gewählt im Kopf (Systemeinstellung oder gespeicherte Wahl)
+  get theme() { return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; },
+  _theme: [], onTheme(f) { GS._theme.push(f); },
+  setTheme(t) {
+    document.documentElement.dataset.theme = t; try { localStorage.setItem('gj-theme', t); } catch (e) {}
+    themeBtn(); themeMap(); GS._theme.forEach(f => { try { f(t); } catch (e) { console.error(e); } });
+  },
 };
+function themeBtn() {
+  const b = $('themeBtn'), l = GS.theme === 'light'; if (!b) return;
+  b.textContent = l ? '🌙' : '☀'; b.title = l ? 'Dunkler Modus' : 'Heller Modus'; b.setAttribute('aria-label', b.title);
+}
+themeBtn();
+$('themeBtn').addEventListener('click', () => GS.setTheme(GS.theme === 'light' ? 'dark' : 'light'));
+// Systemeinstellung folgen, solange nichts selbst gewählt wurde
+try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => { if (!localStorage.getItem('gj-theme')) { GS.setTheme(e.matches ? 'light' : 'dark'); localStorage.removeItem('gj-theme'); } }); } catch (e) {}
 
 // ---------- Start ----------
 $('presets').innerHTML = PRESETS.map(p => `<button type="button" class="chip" data-p="${esc(p[0])}">${esc(p[0])}</button>`).join('');

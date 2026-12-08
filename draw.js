@@ -2,7 +2,8 @@
 {
 const $ = id => document.getElementById(id);
 const GS = window.GS, esc = GS.esc;
-const BASE = 'https://tiles.openfreemap.org/styles/positron';   // helle Strassenkarte, frei nutzbar, ohne Schlüssel
+// Strassenkarte von OpenFreeMap, frei nutzbar, ohne Schlüssel: hell = positron, dunkel = dark
+const BASES = { light: 'https://tiles.openfreemap.org/styles/positron', dark: 'https://tiles.openfreemap.org/styles/dark' };
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const KEY = 'gj-zeichnen-v1';
 const QRED = '#c31906';   // Q-Standardfarbe
@@ -24,12 +25,18 @@ const mine = f => (kind === 'route') === isRoute(f);
 async function nomWait() { const w = 1100 - (Date.now() - lastSearch); if (w > 0) await new Promise(r => setTimeout(r, w)); lastSearch = Date.now(); }
 
 // ---------- Karte ----------
-const FALLBACK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e9e9ec' } }] };
+const FB = { light: { bg: '#e9e9ec', land: '#f7f7f8', line: '#b9b9c2' }, dark: { bg: '#0e0f11', land: '#2b2d31', line: '#4a4d54' } };
+const FALLBACK = () => ({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': FB[GS.theme].bg } }] });
+const LAB = { light: ['#333333', '#ffffff'], dark: ['#f0f0f0', '#17181a'] };
+let baseIds = [], baseSrc = [], baseTheme = null, baseOk = false, swapping = 0;
+async function getBase(t) { const r = await fetch(BASES[t]); if (!r.ok) throw 0; return r.json(); }
 async function start() {
   if (started) return; started = true;
-  let style = null, base = true;
-  try { const r = await fetch(BASE); if (!r.ok) throw 0; style = await r.json(); }
-  catch (e) { style = FALLBACK; base = false; }
+  let style = null, base = true; const t0 = GS.theme;
+  try { style = await getBase(t0); }
+  catch (e) { style = FALLBACK(); base = false; }
+  baseOk = base; baseTheme = t0;
+  if (base) { baseIds = style.layers.map(l => l.id); baseSrc = Object.keys(style.sources || {}); }
   $('dNote').textContent = base ? '' : 'Hintergrundkarte nicht erreichbar (in der Claude-Vorschau gesperrt). Gezeichnet werden kann trotzdem, auf GitHub erscheinen die Strassen.';
   map = new maplibregl.Map({ container: 'dmap', style, center: [8.54, 47.37], zoom: 11, attributionControl: { compact: true }, dragRotate: false });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -38,8 +45,8 @@ async function start() {
   map.on('load', () => {
     if (!base && GS.world) {
       map.addSource('w', { type: 'geojson', data: GS.world });
-      map.addLayer({ id: 'w-f', type: 'fill', source: 'w', paint: { 'fill-color': '#f7f7f8' } });
-      map.addLayer({ id: 'w-l', type: 'line', source: 'w', paint: { 'line-color': '#b9b9c2', 'line-width': 0.8 } });
+      map.addLayer({ id: 'w-f', type: 'fill', source: 'w', paint: { 'fill-color': FB[GS.theme].land } });
+      map.addLayer({ id: 'w-l', type: 'line', source: 'w', paint: { 'line-color': FB[GS.theme].line, 'line-width': 0.8 } });
     }
     const C = MapboxDraw.constants.classes;
     C.CANVAS = 'maplibregl-canvas'; C.CONTROL_BASE = 'maplibregl-ctrl'; C.CONTROL_PREFIX = 'maplibregl-ctrl-'; C.CONTROL_GROUP = 'maplibregl-ctrl-group'; C.ATTRIBUTION = 'maplibregl-ctrl-attrib';
@@ -50,7 +57,7 @@ async function start() {
     if (style.glyphs && font) ['mapbox-gl-draw-cold', 'mapbox-gl-draw-hot'].forEach((src, i) => map.addLayer({
       id: 'd-lab-' + i, type: 'symbol', source: src, filter: ['all', ['==', ['get', 'meta'], 'feature'], ['has', 'user_label']],
       layout: { 'text-field': ['get', 'user_label'], 'text-font': font, 'text-size': 13, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'symbol-placement': 'point' },
-      paint: { 'text-color': '#333', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
+      paint: { 'text-color': LAB[GS.theme][0], 'text-halo-color': LAB[GS.theme][1], 'text-halo-width': 1.5 },
     }));
     let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
     if (saved && saved.features && saved.features.length) { draw.add(saved); fit(); }
@@ -66,8 +73,34 @@ async function start() {
     map.on('mousedown', () => { rt.selBefore = draw.getSelectedIds().length; });
     map.on('click', routeClick);
     changed(); tools();
+    if (GS.theme !== baseTheme) themeDraw(GS.theme);
   });
 }
+
+// Hell/Dunkel umschalten: nur die Hintergrundkarte wird ausgetauscht, Gezeichnetes und Routen bleiben
+async function themeDraw(t) {
+  if (!map || !draw) return;
+  ['d-lab-0', 'd-lab-1'].forEach(id => { if (map.getLayer(id)) { map.setPaintProperty(id, 'text-color', LAB[t][0]); map.setPaintProperty(id, 'text-halo-color', LAB[t][1]); } });
+  if (!baseOk) {
+    if (map.getLayer('bg')) map.setPaintProperty('bg', 'background-color', FB[t].bg);
+    if (map.getLayer('w-f')) { map.setPaintProperty('w-f', 'fill-color', FB[t].land); map.setPaintProperty('w-l', 'line-color', FB[t].line); }
+    return;
+  }
+  if (baseTheme === t) return;
+  const my = ++swapping; let st;
+  try { st = await getBase(t); } catch (e) { return; }
+  if (my !== swapping || GS.theme !== t) return;
+  if (st.sprite) try { map.setSprite(st.sprite); } catch (e) {}
+  if (st.glyphs) try { map.setGlyphs(st.glyphs); } catch (e) {}
+  baseIds.forEach(id => map.getLayer(id) && map.removeLayer(id));
+  baseSrc.forEach(id => map.getSource(id) && map.removeSource(id));
+  for (const k in st.sources) map.addSource(k, st.sources[k]);
+  const first = (map.getStyle().layers[0] || {}).id;
+  const ids = [];
+  for (const l of st.layers) { try { map.addLayer(l, first); ids.push(l.id); } catch (e) {} }
+  baseIds = ids; baseSrc = Object.keys(st.sources); baseTheme = t;
+}
+GS.onTheme(themeDraw);
 
 const col = (k, d) => ['coalesce', ['get', 'user_' + k], d];
 const STYLES = [

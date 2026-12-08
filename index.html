@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+<script>try{var t=localStorage.getItem('gj-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeoJSON Studio</title>
@@ -57,6 +58,20 @@ button,input,select{font:inherit;color:inherit}
 .disp{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;border:1px solid #e3b13e;color:#e3b13e;font-size:10px;font-style:normal;line-height:16px;cursor:help;vertical-align:1px}
 .dispbox{margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid rgba(227,177,62,.45);background:rgba(227,177,62,.08);font-size:12px;color:var(--mute)}
 .dispbox b{display:block;color:#e3b13e;margin-bottom:4px}.dispbox p{margin:4px 0}.dispbox strong{color:var(--ink)}.dispbox .src{font-size:11px;margin-top:8px}
+/* ---------- Heller Modus ---------- */
+:root[data-theme=light]{color-scheme:light;--bg:#f2f2f4;--panel:#ffffff;--field:#f4f4f6;--line:#e3e3e8;--line2:#cfd0d6;--ink:#1f2023;--mute:#686970;--acc:#2f6fe0;--accInk:#ffffff;--warn:#a86400}
+[data-theme=light] .logo [stroke="#fff"]{stroke:#1f2023}
+[data-theme=light] .logo [fill="#fff"]{fill:#1f2023}
+[data-theme=light] .mapbox,[data-theme=light] .load{background:#d0e2ec}
+[data-theme=light] .legend{background:#ffffffe6}
+[data-theme=light] .coord{background:rgba(255,255,255,.92);color:#1f2023}
+[data-theme=light] .btn:hover{border-color:#a9aab2}
+[data-theme=light] .k.Point{background:#1f2023}
+[data-theme=light] .brand b{color:#55565c}
+:root:not([data-theme=light]) #dmap{background:#0e0f11}
+.lgOff{background:#2b2d31;border:1px solid #4a4d54}
+[data-theme=light] .lgOff{background:#f0f0f2;border-color:#b9b9c4}
+.themebtn+.helpbtn{margin-left:8px}
 </style>
 </head>
 <body>
@@ -100,6 +115,7 @@ button,input,select{font:inherit;color:inherit}
   <div class="src" data-mode="laender">Daten: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> 1:10 Mio., gemeinfrei</div>
   <div class="src" data-mode="osm" hidden>Daten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende, ODbL · Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></div>
   <div class="src" data-mode="draw route" hidden>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · Routen: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a>, <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>
+  <button type="button" id="themeBtn" class="helpbtn themebtn" title="Hell / Dunkel" aria-label="Hell oder dunkel umschalten">☀</button>
   <button type="button" id="helpBtn" class="helpbtn" aria-haspopup="dialog" title="Anleitung" aria-label="Anleitung">?</button>
 </header>
 <div id="help" class="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpT">
@@ -325,7 +341,7 @@ h2{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--mute)}
   <div id="tip" class="tip"></div>
   <div id="load" class="load"><span id="loadTxt">Lade Länderdaten …</span><div class="bar"><i id="loadBar"></i></div></div>
   <div class="legend" data-mode="osm" hidden><span><i style="border:2px solid #7db2ff"></i>Grenze</span><span><i style="border:1px solid #c4c5c9"></i>Untergebiete</span><span><i style="background:#3a6fd0"></i>Gewässer</span><span><i style="background:#e0a04a;height:3px"></i>Strassen</span><span><i style="border-top:2px dashed #c4c5c9;height:0"></i>Bahn</span><span><i style="background:#e8e8e6;border-radius:50%;width:8px;height:8px"></i>Orte</span></div>
-  <div class="legend" id="legL" data-mode="laender"><span><i style="background:#d7cddc;border:1px solid #a88ea8"></i>Export-Vorschau</span><span><i style="background:#2b2d31;border:1px solid #4a4d54"></i>nicht ausgewählt</span></div>
+  <div class="legend" id="legL" data-mode="laender"><span><i style="background:#d7cddc;border:1px solid #a88ea8"></i>Export-Vorschau</span><span><i class="lgOff"></i>nicht ausgewählt</span></div>
 </main>
 
 <style>
@@ -532,9 +548,9 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:10px 0 4px}
 <script src="lib/topojson-simplify.min.js"></script>
 <script src="lib/osmtogeojson.js"></script>
 <script src="lib/jsts.min.js"></script>
-<script src="app.js?v=202612072026"></script>
-<script src="osm.js?v=202612072026"></script>
+<script src="app.js?v=202612080432"></script>
+<script src="osm.js?v=202612080432"></script>
 <script src="lib/mapbox-gl-draw.js"></script>
-<script src="draw.js?v=202612072026"></script>
+<script src="draw.js?v=202612080432"></script>
 </body>
 </html>
