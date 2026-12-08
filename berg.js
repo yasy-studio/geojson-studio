@@ -11,7 +11,7 @@ const SWISS = '© <a href="https://www.swisstopo.admin.ch" target="_blank" rel="
 const FIRST = ['#ce4631', '#1b87aa', '#df7c18', '#ae49a2', '#478c5b', '#374e8e'];
 const COLORS = FIRST.concat(GS.SPEZ.map(c => c[1]).filter(h => !FIRST.includes(h) && !['#cdcdd1', '#d5cdb9', '#7e7e8f'].includes(h)));
 let map = null, started = false, items = [], selId = null, nextId = 1, marker = null;
-const opt = { base: 'lk', wl: true, ww: false, ex: 1.3, three: true };
+const opt = { base: 'plain', wl: false, ww: false, ex: 1.3, three: true };
 
 // ---------- Karte ----------
 async function getStyle(t) {
