@@ -375,6 +375,54 @@ function stopsUI() {
   $('rTake').disabled = !rt.line;
 }
 function fmtDur(s) { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h >= 48 ? Math.round(s / 86400 * 10) / 10 + ' Tage' : h ? h + ' h ' + m + ' min' : m + ' min'; }
+// ---------- Zug: lange Strecken automatisch in Teilstücke zerlegen ----------
+// BRouter (brouter.de) lehnt sehr lange Strecken ab, OpenRailRouting (Geofabrik) schafft lange Strecken in einem Stück.
+// Klappt beides nicht, wird die Strecke beim nächstgelegenen Bahnhof zur Mitte geteilt (höchstens 4 Ebenen tief).
+const ORR = 'https://routing.openrailrouting.org/route';
+const hav = (a, b) => { const R = 6371, r = Math.PI / 180, dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r; const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+async function brouter(a, b) {
+  await waitTurn();
+  const r = await fetch('https://brouter.de/brouter?' + new URLSearchParams({ lonlats: a.join(',') + '|' + b.join(','), profile: 'rail', alternativeidx: 0, format: 'geojson' }));
+  if (!r.ok) return null;
+  const j = await r.json(), f = j.features && j.features[0]; if (!f) return null;
+  return { c: f.geometry.coordinates.map(p => [p[0], p[1]]), km: (+f.properties['track-length'] || 0) / 1000 };
+}
+async function orr(a, b) {
+  await waitTurn();
+  try {
+    const r = await fetch(ORR + '?point=' + a[1].toFixed(6) + ',' + a[0].toFixed(6) + '&point=' + b[1].toFixed(6) + ',' + b[0].toFixed(6) + '&profile=all_tracks&points_encoded=false&instructions=false');
+    if (!r.ok) return null;
+    const j = await r.json(), p = j.paths && j.paths[0]; if (!p) return null;
+    return { c: p.points.coordinates.map(q => [q[0], q[1]]), km: p.distance / 1000 };
+  } catch (e) { return null; }
+}
+async function stationNear(p, km) {
+  const d = Math.max(0.3, Math.min(3, km / 400)), x = p[0], y = p[1];
+  try {
+    await nomWait();
+    const r = await fetch(NOMINATIM + '?' + new URLSearchParams({ format: 'jsonv2', q: 'railway station', limit: 10, bounded: 1, viewbox: [x - d, y + d, x + d, y - d].join(',') }));
+    const j = (await r.json()).filter(e => e.category === 'railway' && e.type === 'station');
+    if (!j.length) return p;
+    j.sort((u, v) => hav(p, [+u.lon, +u.lat]) - hav(p, [+v.lon, +v.lat]));
+    return [+j[0].lon, +j[0].lat];
+  } catch (e) { return p; }
+}
+async function railLeg(a, b, depth, stale, info, cnt = { n: 1 }) {
+  const km = hav(a, b);
+  let r = km < 700 ? await brouter(a, b) : null;
+  if (stale()) return null;
+  if (!r) r = await orr(a, b);
+  if (stale()) return null;
+  if (!r && km >= 700 && km < 1200) r = await brouter(a, b);
+  if (r) return r;
+  if (depth >= 4 || km < 15) throw new Error('lang');
+  const mid = await stationNear([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], km);
+  if (stale()) return null;
+  cnt.n++; info(cnt.n);
+  const p = await railLeg(a, mid, depth + 1, stale, info, cnt); if (!p) return null;
+  const q = await railLeg(mid, b, depth + 1, stale, info, cnt); if (!q) return null;
+  return { c: p.c.concat(q.c.slice(1)), km: p.km + q.km };
+}
 function setPrev(coords) { if (map && map.getSource('rt-prev')) map.getSource('rt-prev').setData({ type: 'FeatureCollection', features: coords ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } }] : [] }); }
 let calcT = 0;
 function calc() { clearTimeout(calcT); calcT = setTimeout(calcNow, 250); }
@@ -388,14 +436,12 @@ async function calcNow() {
     let coords = [], km = 0, sec = 0;
     if (rt.prof === 'rail') {
       for (let i = 0; i < pts.length - 1; i++) {
-        await waitTurn(); if (id !== rt.busy) return;
-        $('rInfo').textContent = 'Zugstrecke wird berechnet' + (pts.length > 2 ? ` (Abschnitt ${i + 1} von ${pts.length - 1})` : '') + ' …';
-        const r = await fetch('https://brouter.de/brouter?' + new URLSearchParams({ lonlats: pts[i].join(',') + '|' + pts[i + 1].join(','), profile: 'rail', alternativeidx: 0, format: 'geojson' }));
-        if (!r.ok) throw new Error(r.status === 403 || r.status === 429 ? 'lang' : 'fail');
-        const j = await r.json(), f = j.features && j.features[0];
-        if (!f) throw new Error('fail');
-        const c = f.geometry.coordinates.map(p => [p[0], p[1]]);
-        coords = coords.concat(i ? c.slice(1) : c); km += (+f.properties['track-length'] || 0) / 1000;
+        if (id !== rt.busy) return;
+        const sec = pts.length > 2 ? ` (Abschnitt ${i + 1} von ${pts.length - 1})` : '';
+        $('rInfo').textContent = 'Zugstrecke wird berechnet' + sec + ' …';
+        const leg = await railLeg(pts[i], pts[i + 1], 0, () => id !== rt.busy, n => { $('rInfo').textContent = 'Zugstrecke wird berechnet' + sec + (n ? ` · ${n} Teilstücke` : '') + ' …'; });
+        if (!leg) return;
+        coords = coords.concat(i ? leg.c.slice(1) : leg.c); km += leg.km;
       }
     } else {
       await waitTurn();
@@ -409,10 +455,10 @@ async function calcNow() {
     setPrev(rt.line);
     { let x0 = 180, y0 = 90, x1 = -180, y1 = -90; for (const [x, y] of rt.line) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       const b = map.getBounds(); if (!(b.contains([x0, y0]) && b.contains([x1, y1]))) map.fitBounds([[x0, y0], [x1, y1]], { padding: 60, duration: 600 }); }
-    $('rInfo').textContent = PNAME[rt.prof] + ': ' + GS.fmtN(Math.round(km)) + ' km' + (sec ? ' · ca. ' + fmtDur(sec) : '') + '. Gefällt sie dir? Dann «Route übernehmen».';
+    $('rInfo').textContent = PNAME[rt.prof] + ': ' + GS.fmtN(Math.round(km)) + ' km' + (sec ? ' · ca. ' + fmtDur(sec) : '') + '. Gefällt sie dir? Dann «Route übernehmen».' + (rt.prof === 'rail' && km > 1500 ? ' Tipp: Der Zug nimmt den kürzesten Weg auf Schienen. Für eine bestimmte Linie (z. B. Transsib) Zwischenhalte setzen.' : '');
   } catch (e) {
     if (id !== rt.busy) return;
-    $('rInfo').textContent = e.message === 'lang' ? 'Diese Zugstrecke ist für den kostenlosen Dienst zu lang. Setze ein, zwei Zwischenhalte (z. B. grössere Bahnhöfe), dann klappt es in Teilstücken.'
+    $('rInfo').textContent = e.message === 'lang' ? 'Für diese Zugstrecke wurde keine Verbindung gefunden. Setze einen Zwischenhalt an einem grösseren Bahnhof und versuche es nochmals.'
       : e.message === 'noroute' ? 'Keine Route gefunden. Liegen Start und Ziel an einer Strasse bzw. einem Weg?'
       : 'Route konnte nicht berechnet werden. Bitte nochmals versuchen.';
   }
