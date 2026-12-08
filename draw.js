@@ -563,7 +563,7 @@ stopsUI();
 const GEOADMIN = 'https://api3.geo.admin.ch/rest/services/api/MapServer/';
 const WMTS = l => `https://wmts.geo.admin.ch/1.0.0/${l}/default/current/3857/{z}/{x}/{y}`;
 function wanderLayers() {
-  if (!map || !draw || !map.isStyleLoaded()) return;
+  if (!map || !draw || !map.getStyle()) return;
   if (!map.getSource('sw-farbe')) {
     const first = (map.getStyle().layers.find(l => /\.cold$|^d-|^rt-prev/.test(l.id)) || {}).id;
     const att = '© <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a>';

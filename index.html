@@ -86,7 +86,7 @@ button,input,select{font:inherit;color:inherit}
 .brand{display:flex;align-items:center;gap:8px}
 .brand .logo{display:block;height:40px;width:auto}.brand b{font-weight:800;font-size:12px;line-height:1.15;letter-spacing:.05em;color:#c4c5c9}
 .modes{display:flex;padding:3px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin-left:8px}
-.modes button{padding:6px 14px;border-radius:6px;color:var(--mute);background:none;border:0;cursor:pointer}
+.modes button{padding:6px 14px;border-radius:6px;color:var(--mute);background:none;border:0;cursor:pointer;white-space:nowrap}
 .modes button:hover{color:var(--ink)}
 .modes .on{background:var(--field);color:var(--ink);font-weight:600}
 [hidden]{display:none!important}
@@ -123,7 +123,7 @@ button,input,select{font:inherit;color:inherit}
   <div class="src" data-mode="laender">Daten: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> 1:10 Mio., gemeinfrei</div>
   <div class="src" data-mode="osm" hidden>Daten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende, ODbL · Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></div>
   <div class="src" data-mode="draw route" hidden>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · Routen: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a>, <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a>, <a href="https://github.com/geofabrik/OpenRailRouting" target="_blank" rel="noopener">OpenRailRouting</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>
-  <div class="src" data-mode="wander" hidden>Karte: © <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a> · Wanderrouten: <a href="https://opendata.swiss/de/dataset/langsamverkehr-wanderland-schweiz" target="_blank" rel="noopener">ASTRA / SchweizMobil</a> (opendata.swiss)</div>
+  <div class="src" data-mode="wander" hidden>Karte: © <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a> · Routen: <a href="https://opendata.swiss/de/dataset/langsamverkehr-wanderland-schweiz" target="_blank" rel="noopener">ASTRA / SchweizMobil</a></div>
   <button type="button" id="themeBtn" class="helpbtn themebtn" title="Hell / Dunkel" aria-label="Hell oder dunkel umschalten"></button>
   <button type="button" id="helpBtn" class="helpbtn" aria-haspopup="dialog" title="Anleitung" aria-label="Anleitung">?</button>
 </header>
@@ -587,9 +587,9 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:10px 0 4px}
 <script src="lib/topojson-simplify.min.js"></script>
 <script src="lib/osmtogeojson.js"></script>
 <script src="lib/jsts.min.js"></script>
-<script src="app.js?v=202612080725"></script>
-<script src="osm.js?v=202612080725"></script>
+<script src="app.js?v=202612080728"></script>
+<script src="osm.js?v=202612080728"></script>
 <script src="lib/mapbox-gl-draw.js"></script>
-<script src="draw.js?v=202612080725"></script>
+<script src="draw.js?v=202612080728"></script>
 </body>
 </html>
