@@ -130,8 +130,8 @@ function query(id) {
 // Darum: Text lesen, Fehler erkennen, anderen Server probieren, nach kurzer Pause ein zweites Mal.
 async function overpass(q, onRetry) {
   let last = null;
-  for (let round = 0; round < 2; round++) {
-    if (round) { onRetry && onRetry(); await new Promise(r => setTimeout(r, 5000)); }
+  for (let round = 0; round < 3; round++) {
+    if (round) { onRetry && onRetry(); await new Promise(r => setTimeout(r, round === 1 ? 5000 : 15000)); }
     for (const url of OVERPASS) {
       let r, t;
       try {
@@ -141,12 +141,14 @@ async function overpass(q, onRetry) {
       let d = null; try { d = JSON.parse(t); } catch (e) {}
       const msg = (d && d.remark) || (!d ? t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') : '');
       if (d && !(d.remark && /error|timed out|out of memory/i.test(d.remark))) return d;
-      if (/timed out|timeout|out of memory|too large/i.test(msg) && !/gateway/i.test(msg)) { last = 'gross'; continue; }
+      // Überlast (Warteschlange voll, Dispatcher-Timeout, Datenbank weg) ist kein «zu gross»
+      const busy = /gateway|capacity|too busy|rate_limited|dispatcher|open64|try again/i.test(msg) || r.status === 429 || r.status >= 502;
+      if (!busy && /timed out|timeout|out of memory|too large/i.test(msg)) { last = 'gross'; continue; }
       if (r.status === 400) throw new Error('Die Abfrage wurde abgelehnt. Bitte ein anderes Gebiet oder weniger Ebenen versuchen.');
       last = last === 'gross' ? 'gross' : 'busy';
     }
   }
-  throw new Error(last === 'gross' ? 'Zu viele Daten für dieses Gebiet. Bitte ein kleineres Gebiet wählen oder weniger Detail (z. B. «Autobahnen» statt «+ Hauptstrassen»).'
+  throw new Error(last === 'gross' ? 'Zu viele Daten für dieses Gebiet. Bitte ein kleineres Gebiet wählen oder bei dieser Ebene weniger Detail einstellen.'
     : last === 'offline' ? offlineMsg()
     : 'Die OpenStreetMap-Server sind gerade überlastet. Bitte in ein paar Minuten nochmals «Daten laden» klicken.');
 }
@@ -391,7 +393,7 @@ async function loadAll() {
     try {
       let full;
       if (id === 'grenze') full = [{ type: 'Feature', properties: { name: o.area.short, display_name: o.area.display, osm_type: o.area.osm_type, osm_id: o.area.osm_id }, geometry: o.area.geom }];
-      else full = build(id, await overpass(query(id), () => { $('oNote').textContent = L.label + ': Server ausgelastet, neuer Versuch in 5 Sekunden …'; }));
+      else full = build(id, await overpass(query(id), () => { $('oNote').textContent = L.label + ': Server ausgelastet, neuer Versuch in ein paar Sekunden …'; }));
       o.layers[id] = { kind: L.kind, full };
       if (full.length) prepare(o.layers[id]);
     } catch (e) {
