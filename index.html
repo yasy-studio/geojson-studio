@@ -72,6 +72,8 @@ button,input,select{font:inherit;color:inherit}
 .lgOff{background:#2b2d31;border:1px solid #4a4d54}
 [data-theme=light] .lgOff{background:#f0f0f2;border-color:#b9b9c4}
 .themebtn+.helpbtn{margin-left:8px}
+.themebtn{display:inline-flex;align-items:center;justify-content:center}
+.themebtn svg{display:block}
 </style>
 </head>
 <body>
@@ -115,7 +117,7 @@ button,input,select{font:inherit;color:inherit}
   <div class="src" data-mode="laender">Daten: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> 1:10 Mio., gemeinfrei</div>
   <div class="src" data-mode="osm" hidden>Daten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende, ODbL · Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></div>
   <div class="src" data-mode="draw route" hidden>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · Routen: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a>, <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>
-  <button type="button" id="themeBtn" class="helpbtn themebtn" title="Hell / Dunkel" aria-label="Hell oder dunkel umschalten">☀</button>
+  <button type="button" id="themeBtn" class="helpbtn themebtn" title="Hell / Dunkel" aria-label="Hell oder dunkel umschalten"></button>
   <button type="button" id="helpBtn" class="helpbtn" aria-haspopup="dialog" title="Anleitung" aria-label="Anleitung">?</button>
 </header>
 <div id="help" class="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpT">
@@ -548,9 +550,9 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:10px 0 4px}
 <script src="lib/topojson-simplify.min.js"></script>
 <script src="lib/osmtogeojson.js"></script>
 <script src="lib/jsts.min.js"></script>
-<script src="app.js?v=202612080432"></script>
-<script src="osm.js?v=202612080432"></script>
+<script src="app.js?v=202612080440"></script>
+<script src="osm.js?v=202612080440"></script>
 <script src="lib/mapbox-gl-draw.js"></script>
-<script src="draw.js?v=202612080432"></script>
+<script src="draw.js?v=202612080440"></script>
 </body>
 </html>

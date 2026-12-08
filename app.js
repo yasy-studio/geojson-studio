@@ -449,7 +449,9 @@ window.GS = {
 };
 function themeBtn() {
   const b = $('themeBtn'), l = GS.theme === 'light'; if (!b) return;
-  b.textContent = l ? '🌙' : '☀'; b.title = l ? 'Dunkler Modus' : 'Heller Modus'; b.setAttribute('aria-label', b.title);
+  b.innerHTML = l
+    ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>'; b.title = l ? 'Dunkler Modus' : 'Heller Modus'; b.setAttribute('aria-label', b.title);
 }
 themeBtn();
 $('themeBtn').addEventListener('click', () => GS.setTheme(GS.theme === 'light' ? 'dark' : 'light'));
