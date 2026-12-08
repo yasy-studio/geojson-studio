@@ -79,6 +79,7 @@ button,input,select{font:inherit;color:inherit}
 .themebtn{display:inline-flex;align-items:center;justify-content:center}
 .themebtn svg{display:block}
 
+.modes2{margin-left:14px}
 .modes .mico{display:inline-flex;align-items:center;padding:6px 10px}
 #bmap{position:absolute;inset:0;z-index:1;background:#dfe3e6}
 :root:not([data-theme=light]) #bmap{background:#0e0f11}
@@ -129,8 +130,10 @@ main.mapbox.dropping::after{content:"Datei hier loslassen";position:absolute;ins
     <button type="button" class="on" data-m="laender" aria-pressed="true">Länder &amp; Regionen</button>
     <button type="button" data-m="osm" aria-pressed="false">Gebiete &amp; mehr</button>
     <button type="button" data-m="route" aria-pressed="false">Routen</button>
-    <button type="button" data-m="wander" aria-pressed="false">Wanderland</button>
     <button type="button" data-m="draw" aria-pressed="false">Zeichnen</button>
+  </nav>
+  <nav class="modes modes2" aria-label="Schweiz und Berge">
+    <button type="button" data-m="wander" aria-pressed="false">Wanderland</button>
     <button type="button" data-m="berg" aria-pressed="false" class="mico" title="3D-Bergkarte" aria-label="3D-Bergkarte"><svg viewBox="0 0 24 24" width="20" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 20 9 7l4 7 2.5-4L22 20Z"/><path d="m7 11 2 1.5 2-1.5"/></svg></button>
   </nav>
   <div class="src" data-mode="laender">Daten: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> 1:10 Mio., gemeinfrei</div>
