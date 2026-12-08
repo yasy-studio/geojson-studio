@@ -11,7 +11,7 @@ const SWISS = '© <a href="https://www.swisstopo.admin.ch" target="_blank" rel="
 const FIRST = ['#ce4631', '#1b87aa', '#df7c18', '#ae49a2', '#478c5b', '#374e8e'];
 const COLORS = FIRST.concat(GS.SPEZ.map(c => c[1]).filter(h => !FIRST.includes(h) && !['#cdcdd1', '#d5cdb9', '#7e7e8f'].includes(h)));
 let map = null, started = false, items = [], selId = null, nextId = 1, marker = null;
-const opt = { swiss: true, wl: true, ww: false, ex: 1.3, three: true };
+const opt = { base: 'lk', wl: true, ww: false, ex: 1.3, three: true };
 
 // ---------- Karte ----------
 async function getStyle(t) {
@@ -21,7 +21,7 @@ async function getStyle(t) {
 async function start() {
   if (started) return; started = true;
   const style = await getStyle(GS.theme);
-  map = new maplibregl.Map({ container: 'bmap', style, center: [7.70, 45.99], zoom: 12.2, pitch: 68, bearing: -35, maxPitch: 85, attributionControl: { compact: true } });
+  map = new maplibregl.Map({ container: 'bmap', style, center: [7.72, 46.0], zoom: 11.4, pitch: 62, bearing: -40, maxPitch: 85, attributionControl: { compact: true } });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
   GS.coords && GS.coords(map);
   map.on('style.load', addOwn);
@@ -40,7 +40,9 @@ function addOwn() {
   map.addSource('b-grau', { type: 'raster', tiles: [WMTS('ch.swisstopo.pixelkarte-grau') + '.jpeg'], tileSize: 256, maxzoom: 18, bounds: [5.9, 45.8, 10.5, 47.9], attribution: SWISS });
   map.addSource('b-ww', { type: 'raster', tiles: [WMTS('ch.swisstopo.swisstlm3d-wanderwege') + '.png'], tileSize: 256, maxzoom: 18, bounds: [5.9, 45.8, 10.5, 47.9], attribution: SWISS });
   map.addSource('b-wl', { type: 'raster', tiles: [WMTS('ch.astra.wanderland') + '.png'], tileSize: 256, maxzoom: 18, bounds: [5.9, 45.8, 10.5, 47.9], attribution: 'Wanderland: ASTRA, SchweizMobil' });
+  map.addSource('b-foto', { type: 'raster', tiles: [WMTS('ch.swisstopo.swissimage') + '.jpeg'], tileSize: 256, maxzoom: 19, bounds: [5.9, 45.8, 10.5, 47.9], attribution: SWISS });
   map.addLayer({ id: 'b-farbe', type: 'raster', source: 'b-farbe' }, before);
+  map.addLayer({ id: 'b-foto', type: 'raster', source: 'b-foto' }, before);
   map.addLayer({ id: 'b-grau', type: 'raster', source: 'b-grau', paint: { 'raster-brightness-min': 0.72, 'raster-brightness-max': 0.1, 'raster-contrast': -0.2 } }, before);
   map.addLayer({ id: 'b-ww', type: 'raster', source: 'b-ww', paint: { 'raster-opacity': 0.9 } }, before);
   map.addLayer({ id: 'b-wl', type: 'raster', source: 'b-wl', paint: { 'raster-opacity': 0.55 } }, before);
@@ -60,7 +62,7 @@ function addOwn() {
 function applyOpt() {
   if (!map || !map.getSource('dem')) return;
   const dark = GS.theme === 'dark', vis = (id, on) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-  vis('b-farbe', opt.swiss && !dark); vis('b-grau', opt.swiss && dark); vis('b-wl', opt.wl); vis('b-ww', opt.ww);
+  vis('b-farbe', opt.base === 'lk' && !dark); vis('b-grau', opt.base === 'lk' && dark); vis('b-foto', opt.base === 'foto'); vis('b-wl', opt.wl); vis('b-ww', opt.ww);
   map.setTerrain(opt.three ? { source: 'dem', exaggeration: opt.ex } : null);
 }
 function fc() {
@@ -241,7 +243,8 @@ $('bList').addEventListener('click', e => {
 });
 $('bSw').addEventListener('click', e => { const b = e.target.closest('.sw[data-c]'); const it = items.find(x => x.id === selId); if (!b || !it) return; it.color = b.dataset.c; refresh(); });
 $('bLabel').addEventListener('input', () => { const it = items.find(x => x.id === selId); if (!it) return; it.name = $('bLabel').value; it.fc.features.forEach(f => { if (it.fc.features.length === 1) f.properties.name = it.name; }); refresh(); });
-[['bSwiss', 'swiss'], ['bWl', 'wl'], ['bWw', 'ww'], ['b3d', 'three']].forEach(([id, k]) => $(id).addEventListener('change', () => { opt[k] = $(id).checked; applyOpt(); if (k === 'three' && map) map.easeTo({ pitch: opt.three ? 60 : 0, duration: 600 }); }));
+$('bBase').addEventListener('change', () => { opt.base = $('bBase').value; applyOpt(); });
+[['bWl', 'wl'], ['bWw', 'ww'], ['b3d', 'three']].forEach(([id, k]) => $(id).addEventListener('change', () => { opt[k] = $(id).checked; applyOpt(); if (k === 'three' && map) map.easeTo({ pitch: opt.three ? 60 : 0, duration: 600 }); }));
 $('bEx').addEventListener('input', () => { opt.ex = +$('bEx').value; $('bExTxt').textContent = '×' + opt.ex.toFixed(1).replace('.', ','); applyOpt(); });
 $('bNorth').addEventListener('click', () => map && map.easeTo({ bearing: 0, pitch: opt.three ? 60 : 0, duration: 600 }));
 $('bCp').addEventListener('click', async () => {
