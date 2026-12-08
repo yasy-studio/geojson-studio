@@ -426,7 +426,7 @@ function setMode(m) {
   $('tip').style.display = 'none';
   if (m === 'laender' && mapReady) { if (st.sel.size) fitTo(); else map.flyTo({ center: [15, 35], zoom: 1.3, duration: 600 }); }
   GS._mode.forEach(f => f(m));
-  try { location.hash = m === 'osm' ? 'osm' : m === 'draw' ? 'zeichnen' : m === 'route' ? 'routen' : ''; } catch (e) {}
+  try { location.hash = m === 'osm' ? 'osm' : m === 'draw' ? 'zeichnen' : m === 'route' ? 'routen' : m === 'wander' ? 'wanderland' : ''; } catch (e) {}
 }
 document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
 
@@ -531,6 +531,7 @@ $('cp').addEventListener('click', copy);
   if (location.hash === '#osm') setMode('osm');
   if (location.hash === '#zeichnen') setMode('draw');
   if (location.hash === '#routen') setMode('route');
+  if (location.hash === '#wanderland') setMode('wander');
   // Claude-Vorschau: Download über die Plattform
   if (window.claude && window.claude.use) {
     try { dlNs = await window.claude.use('downloads'); } catch (e) { dlNs = null; }

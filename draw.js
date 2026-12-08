@@ -21,7 +21,9 @@ const def = {
 let map = null, draw = null, started = false, tgt = 'fill', lastSearch = 0, lastSel = null, kind = 'draw';
 // Zeichnen und Routen teilen sich Karte und Speicher; Routen tragen intern route=1 (wird nicht exportiert)
 const isRoute = f => f.properties && f.properties.route === 1;
-const mine = f => (kind === 'route') === isRoute(f);
+const kindOf = f => { const r = f.properties && f.properties.route; return r === 1 ? 'route' : r === 2 ? 'wander' : 'draw'; };
+const mine = f => kindOf(f) === kind;
+const LISTS = { draw: 'dList', route: 'rList', wander: 'wList' }, EMPTY = { draw: 'Noch nichts gezeichnet.', route: 'Noch keine Route.', wander: 'Noch keine Wanderroute.' }, FN = { draw: 'zeichnung', route: 'route', wander: 'wanderland' };
 async function nomWait() { const w = 1100 - (Date.now() - lastSearch); if (w > 0) await new Promise(r => setTimeout(r, w)); lastSearch = Date.now(); }
 
 // ---------- Karte ----------
@@ -71,7 +73,7 @@ async function start() {
     map.addLayer({ id: 'rt-prev-c', type: 'line', source: 'rt-prev', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } });
     map.addLayer({ id: 'rt-prev', type: 'line', source: 'rt-prev', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2f6fe0', 'line-width': 4 } });
     map.on('mousedown', () => { rt.selBefore = draw.getSelectedIds().length; });
-    map.on('click', routeClick);
+    map.on('click', routeClick); map.on('click', wanderClick);
     changed(); tools();
     if (GS.theme !== baseTheme) themeDraw(GS.theme);
   });
@@ -138,9 +140,9 @@ function changed() {
   try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
   const all = { features: store.features.filter(mine) };
   const sel = new Set(draw.getSelectedIds());
-  $(kind === 'route' ? 'rList' : 'dList').innerHTML = all.features.length ? all.features.map((f, i) =>
-    `<li class="${sel.has(f.id) ? 'act' : ''}" data-id="${esc(f.id)}"><i class="k ${f.geometry.type}" style="--c:${esc(f.properties.fill || f.properties.stroke || '#9a9b9f')}"></i><span>${esc(f.properties.label || KIND[f.geometry.type] + ' ' + (i + 1))}</span><button type="button" data-del="${esc(f.id)}" aria-label="Löschen">×</button></li>`).join('')
-    : `<li class="empty">${kind === 'route' ? 'Noch keine Route.' : 'Noch nichts gezeichnet.'}</li>`;
+  $(LISTS[kind]).innerHTML = all.features.length ? all.features.map((f, i) =>
+    `<li class="${sel.has(f.id) ? 'act' : ''}" data-id="${esc(f.id)}"><i class="k ${f.geometry.type.replace('Multi', '')}" style="--c:${esc(f.properties.fill || f.properties.stroke || '#9a9b9f')}"></i><span>${esc(f.properties.label || KIND[f.geometry.type.replace('Multi', '')] + ' ' + (i + 1))}</span><button type="button" data-del="${esc(f.id)}" aria-label="Löschen">×</button></li>`).join('')
+    : `<li class="empty">${EMPTY[kind]}</li>`;
   const n = all.features.length, text = exportText();
   $('dN').textContent = GS.fmtN(n); $('dB').textContent = n ? GS.fmtB(new Blob([text]).size) : '0 KB';
   $('dDl').disabled = $('dCp').disabled = !n;
@@ -213,8 +215,8 @@ function panel() {
   const sel = draw.getSelected().features, f = sel[0];
   $('dEmpty').hidden = !!f; $('dEdit').hidden = !f;
   if (!f) return;
-  const t = f.geometry.type, p = f.properties;
-  $('dKind').textContent = (isRoute(f) ? 'Route' : KIND[t]) + (sel.length > 1 ? ` (${sel.length} gewählt)` : '');
+  const t = f.geometry.type.replace('Multi', ''), p = f.properties;
+  $('dKind').textContent = (isRoute(f) ? 'Route' : kindOf(f) === 'wander' ? 'Wanderroute' : KIND[t]) + (sel.length > 1 ? ` (${sel.length} gewählt)` : '');
   if (document.activeElement !== $('dLabel')) $('dLabel').value = p.label || '';
   $('dPoint').hidden = t !== 'Point'; $('dColors').hidden = t === 'Point';
   if (t === 'Point') {
@@ -241,7 +243,7 @@ function panel() {
 }
 function pick(h) {
   const f = draw.getSelected().features[0]; if (!f) return;
-  const poly = f.geometry.type === 'Polygon';
+  const poly = /Polygon/.test(f.geometry.type);
   if (tgt === 'fill') {
     if (h) { setProp('fill', h); setProp('fill-opacity', +$('dOp').value / 100 || 0.35); } else { setProp('fill', null); setProp('fill-opacity', 0); }
   } else if (h) { setProp('stroke', h); if (poly && !f.properties['stroke-width']) setProp('stroke-width', 1); }
@@ -289,13 +291,13 @@ $('dRes').addEventListener('click', e => {
 });
 
 GS.onMode(m => {
-  if (m !== 'draw' && m !== 'route') return;
-  const fn = $('dFn'); if (!fn.value || fn.value === (kind === 'route' ? 'route' : 'zeichnung')) fn.value = m === 'route' ? 'route' : 'zeichnung';
+  if (!FN[m]) return;
+  const fn = $('dFn'); if (!fn.value || fn.value === FN[kind]) fn.value = FN[m];
   kind = m; start(); if (map) setTimeout(() => map.resize(), 0);
   if (draw) { draw.changeMode('simple_select'); applyKind(); changed(); tools(); }
   routeMarkers();
 });
-if (GS.mode === 'draw' || GS.mode === 'route') { kind = GS.mode; start(); }
+if (FN[GS.mode]) { kind = GS.mode; start(); }
 
 // ---------- Easter Egg: Null Island ----------
 // Ein Punkt genau bei 0°/0° lässt kurz die (nicht existierende) Insel erscheinen. Ändert nichts am Export.
@@ -321,11 +323,12 @@ function baseFilters() {
 function applyKind() {
   if (!map || !draw) return;
   baseFilters();
-  const k = kind === 'route' ? ['==', 'user_route', 1] : ['!=', 'user_route', 1];
+  const k = kind === 'route' ? ['==', 'user_route', 1] : kind === 'wander' ? ['==', 'user_route', 2] : ['all', ['!=', 'user_route', 1], ['!=', 'user_route', 2]];
   // Beschriftungen nutzen die neue Ausdruckssyntax, die Draw-Ebenen die alte: nicht mischen
-  const kx = kind === 'route' ? ['==', ['get', 'user_route'], 1] : ['!=', ['get', 'user_route'], 1];
+  const kx = kind === 'route' ? ['==', ['get', 'user_route'], 1] : kind === 'wander' ? ['==', ['get', 'user_route'], 2] : ['all', ['!=', ['get', 'user_route'], 1], ['!=', ['get', 'user_route'], 2]];
   for (const L in orig) if (map.getLayer(L)) { const kk = L.startsWith('d-lab') ? kx : k; map.setFilter(L, orig[L] ? ['all', orig[L], kk] : kk); }
   if (map.getLayer('rt-prev')) ['rt-prev', 'rt-prev-c'].forEach(l => map.setLayoutProperty(l, 'visibility', kind === 'route' ? 'visible' : 'none'));
+  wanderLayers();
 }
 
 // ---------- Routen ----------
@@ -520,6 +523,12 @@ $('rTake').addEventListener('click', () => {
   const [id] = draw.add({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: rt.line } });
   resetRoute(); draw.changeMode('simple_select', { featureIds: [id] }); lastSel = null; changed(); panel();
 });
+$('wList').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { draw.delete(del.dataset.del); changed(); return; }
+  const li = e.target.closest('li[data-id]'); if (!li) return;
+  draw.changeMode('simple_select', { featureIds: [li.dataset.id] }); panel(); changed();
+});
 $('rList').addEventListener('click', e => {
   const del = e.target.closest('[data-del]');
   if (del) { draw.delete(del.dataset.del); changed(); return; }
@@ -549,4 +558,137 @@ $('rRes').addEventListener('click', e => {
   if (map && rt.stops.length === 1) map.flyTo({ center: [+x.lon, +x.lat], zoom: 10, duration: 600 });
 });
 stopsUI();
+
+// ---------- Wanderland: Schweizer Wanderrouten (SchweizMobil / ASTRA, opendata.swiss) auf swisstopo-Karte ----------
+const GEOADMIN = 'https://api3.geo.admin.ch/rest/services/api/MapServer/';
+const WMTS = l => `https://wmts.geo.admin.ch/1.0.0/${l}/default/current/3857/{z}/{x}/{y}`;
+function wanderLayers() {
+  if (!map || !draw || !map.isStyleLoaded()) return;
+  if (!map.getSource('sw-farbe')) {
+    const first = (map.getStyle().layers.find(l => /\.cold$|^d-|^rt-prev/.test(l.id)) || {}).id;
+    const att = '© <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a>';
+    map.addSource('sw-farbe', { type: 'raster', tiles: [WMTS('ch.swisstopo.pixelkarte-farbe') + '.jpeg'], tileSize: 256, maxzoom: 18, attribution: att });
+    map.addSource('sw-grau', { type: 'raster', tiles: [WMTS('ch.swisstopo.pixelkarte-grau') + '.jpeg'], tileSize: 256, maxzoom: 18, attribution: att });
+    map.addSource('sw-wl', { type: 'raster', tiles: [WMTS('ch.astra.wanderland') + '.png'], tileSize: 256, maxzoom: 18, attribution: 'Wanderland: ASTRA, SchweizMobil' });
+    map.addLayer({ id: 'sw-farbe', type: 'raster', source: 'sw-farbe', layout: { visibility: 'none' } }, first);
+    map.addLayer({ id: 'sw-grau', type: 'raster', source: 'sw-grau', layout: { visibility: 'none' }, paint: { 'raster-brightness-min': 1, 'raster-brightness-max': 0.08, 'raster-contrast': 0.1 } }, first);
+    map.addLayer({ id: 'sw-wl', type: 'raster', source: 'sw-wl', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85 } }, first);
+  }
+  const on = kind === 'wander', dark = GS.theme === 'dark';
+  map.setLayoutProperty('sw-farbe', 'visibility', on && !dark ? 'visible' : 'none');
+  map.setLayoutProperty('sw-grau', 'visibility', on && dark ? 'visible' : 'none');
+  map.setLayoutProperty('sw-wl', 'visibility', on ? 'visible' : 'none');
+  $('wNote') && ($('wNote').hidden = !on);
+}
+GS.onTheme(() => setTimeout(wanderLayers, 0));
+const shortName = t => (t || '').replace(/\s*\(.*\)\s*$/, '').trim() || t;
+// Teilstücke einer MultiLineString möglichst zu einer Linie verbinden (Q mag einfache Linien am liebsten)
+function stitch(parts) {
+  const near = (a, b) => Math.abs(a[0] - b[0]) < 0.0007 && Math.abs(a[1] - b[1]) < 0.0007;
+  const left = parts.filter(p => p.length > 1).map(p => p.slice()); if (!left.length) return [];
+  const out = [left.shift()];
+  while (left.length) {
+    const cur = out[out.length - 1]; let hit = false;
+    for (let i = 0; i < left.length; i++) {
+      const p = left[i], s = cur[0], e = cur[cur.length - 1];
+      if (near(e, p[0])) cur.push(...p.slice(1));
+      else if (near(e, p[p.length - 1])) cur.push(...p.reverse().slice(1));
+      else if (near(s, p[p.length - 1])) cur.unshift(...p.slice(0, -1));
+      else if (near(s, p[0])) cur.unshift(...p.reverse().slice(0, -1));
+      else continue;
+      left.splice(i, 1); hit = true; break;
+    }
+    if (!hit) out.push(left.shift());
+  }
+  return out;
+}
+function lenKm(c) { let k = 0; for (let i = 1; i < c.length; i++) k += hav(c[i - 1], c[i]); return k; }
+function wanderFeature(geoms, label, meta) {
+  let parts = [];
+  for (const g of geoms) parts = parts.concat(g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : []);
+  parts = stitch(parts.map(p => p.map(q => [q[0], q[1]])));
+  const km = parts.reduce((a, p) => a + lenKm(p), 0);
+  parts = parts.map(p => simplify(p, Math.max(20, km)));
+  const geometry = parts.length === 1 ? { type: 'LineString', coordinates: parts[0] } : { type: 'MultiLineString', coordinates: parts };
+  return { type: 'Feature', properties: { route: 2, wl: meta, ...def.LineString, label }, geometry, km };
+}
+function addWander(feat) {
+  const ex = draw.getAll().features.find(f => f.properties.route === 2 && f.properties.wl === feat.properties.wl);
+  if (ex) { draw.changeMode('simple_select', { featureIds: [ex.id] }); panel(); changed(); $('wInfo').textContent = 'Diese Route ist schon in der Liste.'; return; }
+  const km = feat.km; delete feat.km;
+  const [id] = draw.add(feat);
+  draw.changeMode('simple_select', { featureIds: [id] }); lastSel = null; changed(); panel();
+  const c = feat.geometry.type === 'LineString' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+  let x0 = 180, y0 = 90, x1 = -180, y1 = -90; c.flat().forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+  map.fitBounds([[x0, y0], [x1, y1]], { padding: 60, maxZoom: 14, duration: 600 });
+  $('wInfo').textContent = feat.properties.label + ': ' + GS.fmtN(Math.round(km)) + ' km übernommen. Rechts färben und exportieren.';
+}
+async function getStage(fid) {
+  const r = await fetch(GEOADMIN + 'ch.astra.wanderland/' + encodeURIComponent(fid) + '?geometryFormat=geojson&sr=4326&lang=de');
+  if (!r.ok) throw 0; return (await r.json()).feature;
+}
+async function wanderClick(e) {
+  if (kind !== 'wander' || !draw) return;
+  if (draw.getFeatureIdsAt(e.point).length) return;
+  if (draw.getSelectedIds().length) { draw.changeMode('simple_select'); panel(); changed(); }
+  const b = map.getBounds(), cv = map.getCanvas();
+  const q = new URLSearchParams({ geometry: e.lngLat.lng + ',' + e.lngLat.lat, geometryType: 'esriGeometryPoint', sr: 4326, layers: 'all:ch.astra.wanderland', tolerance: 8, mapExtent: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(','), imageDisplay: cv.clientWidth + ',' + cv.clientHeight + ',96', returnGeometry: false, lang: 'de' });
+  $('wInfo').textContent = 'Suche Wanderroute an dieser Stelle …';
+  try {
+    const r = await fetch(GEOADMIN + 'identify?' + q); const j = await r.json();
+    const hits = (j.results || []).filter(x => x.layerBodId === 'ch.astra.wanderland');
+    if (!hits.length) { $('wInfo').textContent = 'Hier ist keine Wanderland-Route. Auf eine farbige Route der Karte klicken (reinzoomen hilft).'; return; }
+    showResults(hits.map(h => ({ id: h.featureId, title: h.attributes.chmobil_title || h.attributes.label, nr: h.attributes.chmobil_route_number })), 'An dieser Stelle:');
+  } catch (err) { $('wInfo').textContent = 'Der Kartendienst des Bundes ist gerade nicht erreichbar. Bitte nochmals versuchen.'; }
+}
+let wRes = [];
+function showResults(list, head) {
+  wRes = list;
+  // nach Routennummer gruppieren: zuerst «ganze Route», dann die Etappen
+  const byNr = new Map(); list.forEach(x => { const k = x.nr != null ? String(x.nr) : x.id; if (!byNr.has(k)) byNr.set(k, []); byNr.get(k).push(x); });
+  let html = head ? `<li class="wh">${esc(head)}</li>` : '';
+  for (const [nr, xs] of byNr) {
+    const name = shortName(xs[0].title);
+    html += `<li data-nr="${esc(nr)}"><b>Ganze Route ${esc(nr)}</b><small>${esc(name)}</small></li>`;
+    xs.slice(0, 40).forEach(x => { html += `<li data-fid="${esc(x.id)}" class="et"><b>Etappe ${esc(x.id)}</b><small>${esc(x.title)}</small></li>`; });
+  }
+  $('wRes').innerHTML = html || '<li class="wh">Nichts gefunden.</li>';
+  $('wInfo').textContent = list.length ? 'Ganze Route oder einzelne Etappe anklicken.' : '';
+}
+async function findWander(q) {
+  const num = /^\d{1,3}$/.test(q.trim());
+  const p = new URLSearchParams({ layer: 'ch.astra.wanderland', searchText: q.trim(), searchField: num ? 'chmobil_route_number' : 'chmobil_title', returnGeometry: false, contains: !num, lang: 'de' });
+  const r = await fetch(GEOADMIN + 'find?' + p); const j = await r.json();
+  return (j.results || []).map(h => ({ id: h.featureId, title: h.attributes.chmobil_title || h.attributes.label, nr: h.attributes.chmobil_route_number }));
+}
+$('wF').addEventListener('submit', async e => {
+  e.preventDefault(); const q = $('wQ').value.trim(); if (!q) return;
+  $('wInfo').textContent = 'Suche …';
+  try { showResults(await findWander(q)); } catch (err) { $('wInfo').textContent = 'Der Kartendienst des Bundes ist gerade nicht erreichbar. Bitte nochmals versuchen.'; }
+});
+$('wRes').addEventListener('click', async e => {
+  const li = e.target.closest('li[data-fid], li[data-nr]'); if (!li || !draw) return;
+  try {
+    if (li.dataset.fid) {
+      $('wInfo').textContent = 'Lade Etappe …';
+      const f = await getStage(li.dataset.fid);
+      addWander(wanderFeature([f.geometry], f.properties.chmobil_title || f.properties.label, 'e:' + li.dataset.fid));
+    } else {
+      const nr = li.dataset.nr;
+      $('wInfo').textContent = 'Lade alle Etappen von Route ' + nr + ' …';
+      let stages = /^\d+$/.test(nr) ? await findWander(nr) : wRes.filter(x => x.id === nr);
+      stages = stages.filter(x => String(x.nr) === nr || x.id === nr);
+      if (!stages.length) throw 0;
+      const geoms = [];
+      for (let i = 0; i < stages.length; i++) { $('wInfo').textContent = `Lade Etappe ${i + 1} von ${stages.length} …`; geoms.push((await getStage(stages[i].id)).geometry); }
+      addWander(wanderFeature(geoms, shortName(stages[0].title) + (/^\d+$/.test(nr) ? ' (Route ' + nr + ')' : ''), 'r:' + nr));
+    }
+  } catch (err) { $('wInfo').textContent = 'Route konnte nicht geladen werden. Bitte nochmals versuchen.'; }
+});
+$('wClear').addEventListener('click', () => {
+  const ids = draw ? draw.getAll().features.filter(f => kindOf(f) === 'wander').map(f => f.id) : []; if (!ids.length) return;
+  const b = $('wClear');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Wirklich alle löschen?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Alle Wanderrouten löschen'; }, 3000); return; }
+  draw.delete(ids); b.dataset.sure = ''; b.textContent = 'Alle Wanderrouten löschen'; changed();
+});
 }

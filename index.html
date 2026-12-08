@@ -117,11 +117,13 @@ button,input,select{font:inherit;color:inherit}
     <button type="button" class="on" data-m="laender" aria-pressed="true">Länder &amp; Regionen</button>
     <button type="button" data-m="osm" aria-pressed="false">Gebiete &amp; mehr</button>
     <button type="button" data-m="route" aria-pressed="false">Routen</button>
+    <button type="button" data-m="wander" aria-pressed="false">Wanderland</button>
     <button type="button" data-m="draw" aria-pressed="false">Zeichnen</button>
   </nav>
   <div class="src" data-mode="laender">Daten: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> 1:10 Mio., gemeinfrei</div>
   <div class="src" data-mode="osm" hidden>Daten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende, ODbL · Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></div>
   <div class="src" data-mode="draw route" hidden>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · Routen: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a>, <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a>, <a href="https://github.com/geofabrik/OpenRailRouting" target="_blank" rel="noopener">OpenRailRouting</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>
+  <div class="src" data-mode="wander" hidden>Karte: © <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a> · Wanderrouten: <a href="https://opendata.swiss/de/dataset/langsamverkehr-wanderland-schweiz" target="_blank" rel="noopener">ASTRA / SchweizMobil</a> (opendata.swiss)</div>
   <button type="button" id="themeBtn" class="helpbtn themebtn" title="Hell / Dunkel" aria-label="Hell oder dunkel umschalten"></button>
   <button type="button" id="helpBtn" class="helpbtn" aria-haspopup="dialog" title="Anleitung" aria-label="Anleitung">?</button>
 </header>
@@ -133,6 +135,7 @@ button,input,select{font:inherit;color:inherit}
    <dt>Länder &amp; Regionen</dt><dd>Land suchen, eine Region wählen oder Länder auf der Karte anklicken. Farbe wählen, kopieren oder herunterladen.</dd>
    <dt>Gebiete &amp; mehr</dt><dd>Gebiet suchen (Kanton, Gemeinde, Stadt, See …), Ebenen ankreuzen (Seen, Flüsse, Strassen, Orte …) und «Daten laden». Jede Ebene einzeln kopieren (⧉) oder alle zusammen.</dd>
    <dt>Routen</dt><dd>Start und Ziel suchen oder auf die Karte klicken, Verkehrsmittel wählen, «Route übernehmen». Rechts färben und kopieren. Lange Zugstrecken werden automatisch in Teilstücke zerlegt; für eine bestimmte Linie Zwischenhalte setzen.</dd>
+   <dt>Wanderland</dt><dd>Schweizer Wanderrouten von SchweizMobil auf der swisstopo-Karte: Route suchen oder anklicken, ganze Route oder einzelne Etappe übernehmen, rechts färben und kopieren.</dd>
    <dt>Zeichnen</dt><dd>Punkt, Linie oder Fläche wählen und auf die Karte klicken. Objekt anklicken, um Beschriftung und Farbe zu ändern.</dd>
   </dl>
   <h3>Umstrittene Gebiete</h3>
@@ -169,6 +172,13 @@ h2{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--mute)}
 .res li{padding:7px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
 .res li.act,.res li:hover{background:rgba(91,157,255,.18)}
 .res li span{color:var(--mute);font-size:11px}
+.wres{max-height:300px;overflow:auto}
+.wres:empty{display:none}
+.wres li{flex-direction:column;gap:1px}
+.wres li small{color:var(--mute);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wres li.et{padding-left:20px}
+.wres li.et b{font-weight:400}
+.wres li.wh{cursor:default;color:var(--mute);font-size:11px;background:none}
 .sel{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .sel li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 10px;border-radius:6px;background:var(--field);border:1px solid var(--line)}
 .sel li span{color:var(--mute);font-size:11px;margin-left:6px}
@@ -296,6 +306,24 @@ h2{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--mute)}
     <p class="hint">Übernommene Routen kannst du rechts färben, beschriften und Q-fertig kopieren oder herunterladen.</p>
   </section>
  </div>
+ <div class="pane" data-mode="wander" hidden>
+  <section>
+    <h2>Wanderroute suchen</h2>
+    <form id="wF" style="display:flex;gap:6px">
+      <input id="wQ" class="field" type="search" placeholder="z. B. Via Alpina, 1 oder Rigi" autocomplete="off" aria-label="Wanderroute suchen" style="flex:1;width:auto">
+      <button class="btn" type="submit">Suchen</button>
+    </form>
+    <ul id="wRes" class="res wres"></ul>
+    <p id="wInfo" class="hint"></p>
+    <p class="hint">Name oder Nummer der Route suchen, oder auf der Karte direkt eine farbige Wanderland-Route anklicken. Nationale Routen haben 1 Ziffer, regionale 2, lokale 3.</p>
+  </section>
+  <section>
+    <h2>Wanderrouten</h2>
+    <ul id="wList" class="dl2"><li class="empty">Noch keine Wanderroute.</li></ul>
+    <button id="wClear" class="btn" type="button" style="margin-top:8px">Alle Wanderrouten löschen</button>
+    <p class="hint">Übernommene Routen kannst du rechts färben, beschriften und Q-fertig kopieren oder herunterladen.</p>
+  </section>
+ </div>
  <div class="pane" data-mode="draw" hidden>
   <section>
     <h2>Ort suchen</h2>
@@ -348,7 +376,7 @@ h2{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--mute)}
 </style>
 <main class="mapbox">
   <div id="map" aria-label="Weltkarte zur Länderauswahl"></div>
-  <div id="dmap" data-mode="draw route" hidden aria-label="Karte zum Zeichnen"></div>
+  <div id="dmap" data-mode="draw route wander" hidden aria-label="Karte zum Zeichnen"></div>
   <div id="tip" class="tip"></div>
   <div id="load" class="load"><span id="loadTxt">Lade Länderdaten …</span><div class="bar"><i id="loadBar"></i></div></div>
   <div class="legend" data-mode="osm" hidden><span><i style="border:2px solid #7db2ff"></i>Grenze</span><span><i style="border:1px solid #c4c5c9"></i>Untergebiete</span><span><i style="background:#3a6fd0"></i>Gewässer</span><span><i style="background:#e0a04a;height:3px"></i>Strassen</span><span><i style="border-top:2px dashed #c4c5c9;height:0"></i>Bahn</span><span><i style="background:#e8e8e6;border-radius:50%;width:8px;height:8px"></i>Orte</span></div>
@@ -499,7 +527,7 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:10px 0 4px}
   </section>
  </div>
 
- <div class="pane" data-mode="draw route" hidden>
+ <div class="pane" data-mode="draw route wander" hidden>
   <section>
     <h2>Stil</h2>
     <p id="dEmpty" class="empty">Zeichne etwas oder klicke ein Objekt an, um es zu stylen.</p>
@@ -559,9 +587,9 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:10px 0 4px}
 <script src="lib/topojson-simplify.min.js"></script>
 <script src="lib/osmtogeojson.js"></script>
 <script src="lib/jsts.min.js"></script>
-<script src="app.js?v=202612080711"></script>
-<script src="osm.js?v=202612080711"></script>
+<script src="app.js?v=202612080725"></script>
+<script src="osm.js?v=202612080725"></script>
 <script src="lib/mapbox-gl-draw.js"></script>
-<script src="draw.js?v=202612080711"></script>
+<script src="draw.js?v=202612080725"></script>
 </body>
 </html>
