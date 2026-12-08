@@ -8,4 +8,4 @@ Online: https://yasy-studio.github.io/geojson-studio/
 - Gebiete & mehr: © OpenStreetMap-Mitwirkende (ODbL), über Nominatim und Overpass
 - Zeichnen: Hintergrundkarte OpenFreeMap
 
-Hinweis: Nach Änderungen an app.js, osm.js oder draw.js die Versionsnummer `?v=` in index.html erhöhen, sonst zeigen Browser noch die alte Datei aus dem Cache.
+Hinweis: Nach Änderungen an app.js, osm.js, draw.js oder berg.js die Versionsnummer `?v=` in index.html erhöhen, sonst zeigen Browser noch die alte Datei aus dem Cache.
