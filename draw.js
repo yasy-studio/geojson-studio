@@ -571,8 +571,8 @@ function wanderLayers() {
     map.addSource('sw-grau', { type: 'raster', tiles: [WMTS('ch.swisstopo.pixelkarte-grau') + '.jpeg'], tileSize: 256, maxzoom: 18, attribution: att });
     map.addSource('sw-wl', { type: 'raster', tiles: [WMTS('ch.astra.wanderland') + '.png'], tileSize: 256, maxzoom: 18, attribution: 'Wanderland: ASTRA, SchweizMobil' });
     map.addLayer({ id: 'sw-farbe', type: 'raster', source: 'sw-farbe', layout: { visibility: 'none' } }, first);
-    map.addLayer({ id: 'sw-grau', type: 'raster', source: 'sw-grau', layout: { visibility: 'none' }, paint: { 'raster-brightness-min': 1, 'raster-brightness-max': 0.08, 'raster-contrast': 0.1 } }, first);
-    map.addLayer({ id: 'sw-wl', type: 'raster', source: 'sw-wl', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85 } }, first);
+    map.addLayer({ id: 'sw-grau', type: 'raster', source: 'sw-grau', layout: { visibility: 'none' }, paint: { 'raster-brightness-min': 0.72, 'raster-brightness-max': 0.1, 'raster-contrast': -0.2 } }, first);
+    map.addLayer({ id: 'sw-wl', type: 'raster', source: 'sw-wl', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.55 } }, first);
   }
   const on = kind === 'wander', dark = GS.theme === 'dark';
   map.setLayoutProperty('sw-farbe', 'visibility', on && !dark ? 'visible' : 'none');
