@@ -369,7 +369,7 @@ function routeMarkers() {
 }
 function stopsUI() {
   const n = rt.stops.length;
-  $('rStops').innerHTML = n ? rt.stops.map((s, i) => `<li><b>${i === 0 ? 'A' : i === n - 1 ? 'B' : i}</b><span>${esc(s.name || (s.ll[1].toFixed(4) + ', ' + s.ll[0].toFixed(4)))}</span><button type="button" data-rm="${i}" aria-label="Punkt entfernen" title="Entfernen">×</button></li>`).join('')
+  $('rStops').innerHTML = n ? rt.stops.map((s, i) => `<li data-i="${i}"${n > 1 ? ' class="drag" title="Zum Umsortieren ziehen"' : ''}>${n > 1 ? '<i class="grip" aria-hidden="true">⋮⋮</i>' : ''}<b>${i === 0 ? 'A' : i === n - 1 ? 'B' : i}</b><span>${esc(s.name || (s.ll[1].toFixed(4) + ', ' + s.ll[0].toFixed(4)))}</span><button type="button" data-rm="${i}" aria-label="Punkt entfernen" title="Entfernen">×</button></li>`).join('')
     : '<li class="empty">Noch kein Start gesetzt.</li>';
   if (n < 2) $('rInfo').textContent = n ? 'Jetzt das Ziel setzen.' : '';
   $('rTake').disabled = !rt.line;
@@ -485,6 +485,30 @@ function simplify(c, km) {
 $('rProf').addEventListener('click', e => {
   const b = e.target.closest('[data-p]'); if (!b) return;
   rt.prof = b.dataset.p; document.querySelectorAll('#rProf button').forEach(x => x.classList.toggle('on', x === b)); calc();
+});
+// Punkte in der Liste per Ziehen umsortieren (Maus und Touch)
+$('rStops').addEventListener('pointerdown', e => {
+  const li = e.target.closest('li.drag'); if (!li || e.target.closest('button') || e.button > 0) return;
+  e.preventDefault();
+  const ol = $('rStops'), y0 = e.clientY; let moved = false;
+  li.classList.add('dragging');
+  const move = ev => {
+    const dy = ev.clientY - y0; if (!moved && Math.abs(dy) < 4) return; moved = true;
+    for (const o of [...ol.children]) {
+      if (o === li) continue; const r = o.getBoundingClientRect();
+      if (ev.clientY < r.top + r.height / 2 && o.compareDocumentPosition(li) & Node.DOCUMENT_POSITION_FOLLOWING) { ol.insertBefore(li, o); break; }
+      if (ev.clientY > r.top + r.height / 2 && o.compareDocumentPosition(li) & Node.DOCUMENT_POSITION_PRECEDING) { ol.insertBefore(li, o.nextSibling); }
+    }
+    const n = ol.children.length; [...ol.children].forEach((o, i) => { o.querySelector('b').textContent = i === 0 ? 'A' : i === n - 1 ? 'B' : i; });
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+    li.classList.remove('dragging');
+    const order = [...ol.children].map(o => +o.dataset.i);
+    if (moved && order.some((v, i) => v !== i)) { rt.stops = order.map(i => rt.stops[i]); routeMarkers(); stopsUI(); calc(); }
+    else stopsUI();
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
 });
 $('rStops').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; rt.stops.splice(+b.dataset.rm, 1); routeMarkers(); stopsUI(); calc(); });
 function resetRoute() { rt.busy++; rt.stops = []; rt.line = null; setPrev(null); routeMarkers(); stopsUI(); $('rInfo').textContent = ''; }

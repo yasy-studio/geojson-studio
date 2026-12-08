@@ -250,6 +250,10 @@ h2{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--mute)}
  .rstops li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .rstops li button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:15px;width:22px;height:22px;border-radius:4px}
  .rstops li.empty{color:var(--mute)}
+ .rstops li.drag{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px;padding:2px 2px 2px 0}
+ .rstops li.drag:hover{background:var(--field)}
+ .rstops li.dragging{cursor:grabbing;background:var(--field);box-shadow:0 2px 8px rgba(0,0,0,.25);position:relative;z-index:2}
+ .rstops .grip{font-style:normal;color:var(--mute);font-size:11px;letter-spacing:-3px;width:10px;flex:none;line-height:1}
  .rpin{width:22px;height:22px;border-radius:50%;background:#2f6fe0;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);display:grid;place-items:center;font:700 11px Arial,sans-serif;cursor:grab}
  .tools button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:6px;border:1px solid var(--line2);background:var(--field);cursor:pointer;font-size:11px;color:var(--mute)}
  #dmap.mode-draw_point .maplibregl-canvas-container.maplibregl-interactive,#dmap.mode-draw_line_string .maplibregl-canvas-container.maplibregl-interactive,#dmap.mode-draw_polygon .maplibregl-canvas-container.maplibregl-interactive{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='translate%283 3%29 rotate%28135%29 scale%281.25%29 translate%28-12 -22%29' stroke-linejoin='round'%3E%3Cpath d='M12 22L7 13L9 8H15L17 13Z M8.5 1.5H15.5V7.5H8.5Z' fill='%23222' stroke='%23fff' stroke-width='1.6' paint-order='stroke'/%3E%3Cpath d='M12 21V14' stroke='%23fff' stroke-width='1'/%3E%3Ccircle cx='12' cy='13' r='1.3' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E") 3 3,crosshair}
@@ -274,7 +278,7 @@ h2{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--mute)}
       <button class="btn" type="submit">Suchen</button>
     </form>
     <ul id="rRes" class="res"></ul>
-    <p class="hint">Ort suchen und anklicken oder direkt auf die Karte klicken. Der erste Punkt ist der Start, der letzte das Ziel, dazwischen Zwischenhalte. Punkte lassen sich verschieben.</p>
+    <p class="hint">Ort suchen und anklicken oder direkt auf die Karte klicken. Der erste Punkt ist der Start, der letzte das Ziel, dazwischen Zwischenhalte. Punkte lassen sich auf der Karte verschieben und in der Liste per Ziehen umsortieren.</p>
     <ol id="rStops" class="rstops"></ol>
   </section>
   <section>
@@ -555,9 +559,9 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:10px 0 4px}
 <script src="lib/topojson-simplify.min.js"></script>
 <script src="lib/osmtogeojson.js"></script>
 <script src="lib/jsts.min.js"></script>
-<script src="app.js?v=202612080701"></script>
-<script src="osm.js?v=202612080701"></script>
+<script src="app.js?v=202612080711"></script>
+<script src="osm.js?v=202612080711"></script>
 <script src="lib/mapbox-gl-draw.js"></script>
-<script src="draw.js?v=202612080701"></script>
+<script src="draw.js?v=202612080711"></script>
 </body>
 </html>
