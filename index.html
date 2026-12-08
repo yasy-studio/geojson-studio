@@ -64,6 +64,7 @@ button,input,select{font:inherit;color:inherit}
 [data-theme=light] .logo [fill="#fff"]{fill:#1f2023}
 [data-theme=light] .mapbox,[data-theme=light] .load{background:#d0e2ec}
 [data-theme=light] .legend{background:#ffffffe6}
+[data-theme=light] .tip{background:rgba(255,255,255,.95);color:#1f2023;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 [data-theme=light] .coord{background:rgba(255,255,255,.92);color:#1f2023}
 [data-theme=light] .btn:hover{border-color:#a9aab2}
 [data-theme=light] .k.Point{background:#1f2023}
@@ -327,7 +328,7 @@ h2{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--mute)}
 <style>
 .mapbox{position:relative;background:#0e0f11}
 #map{position:absolute;inset:0}
-.tip{position:absolute;pointer-events:none;padding:4px 8px;border-radius:4px;background:#000c;font-size:12px;white-space:nowrap;display:none;z-index:2}
+.tip{position:absolute;pointer-events:none;padding:4px 8px;border-radius:4px;background:#000c;color:#fff;font-size:12px;white-space:nowrap;display:none;z-index:2}
 .load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0e0f11;z-index:3;color:var(--mute)}
 .bar{width:220px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--acc)}
